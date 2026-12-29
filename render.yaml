@@ -1,0 +1,11 @@
+services:
+  # 1. Sitio Web Estático (Static Site para la App Web)
+  - type: web
+    name: cipba-d2-gestion-notas
+    env: static
+    buildCommand: ""
+    publishDir: "app/src/main/assets"
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

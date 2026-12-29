@@ -1,0 +1,1909 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gestión de Notas - CIPBA D2</title>
+<link rel="icon" href="logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Encode+Sans+Condensed:wght@500;600;700&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --cipba-verde-principal: #00A48A;
+    --cipba-verde-oscuro: #14484A;
+    --cipba-verde-claro: #C0E2CA;
+    --cipba-fondo-claro: #E8F5F1;
+    --cipba-gris-texto: #373D3E;
+    --cipba-gris-medio: #607A7C;
+    --cipba-gris-oscuro: #373D3E;
+    --cipba-blanco: #FFFFFF;
+    --cipba-violeta-acento: #484586;
+    --cipba-font-cuerpo: 'Open Sans', sans-serif;
+    --cipba-font-titulos: 'Encode Sans Condensed', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--cipba-font-cuerpo); background: var(--cipba-fondo-claro); color: var(--cipba-gris-texto); -webkit-font-smoothing: antialiased; }
+  .hidden { display: none !important; }
+
+  h1, h2, h3, .num { font-family: var(--cipba-font-titulos); font-weight: 600; color: var(--cipba-verde-oscuro); }
+
+  header {
+    background: var(--cipba-blanco); padding: 12px 16px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+    border-bottom: 3px solid var(--cipba-verde-principal);
+  }
+  .top-header {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px;
+  }
+  .top-header img { height: 42px; max-width: 220px; object-fit: contain; }
+  .top-header h1 { font-size: 18px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--cipba-verde-oscuro); white-space: nowrap; }
+
+  .nav-bar {
+    display: flex; align-items: center; gap: 6px; overflow-x: auto; padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none;
+  }
+  .nav-bar::-webkit-scrollbar { display: none; }
+
+  .nav-btn {
+    background: var(--cipba-fondo-claro); border: 1px solid var(--cipba-verde-claro);
+    color: var(--cipba-verde-oscuro); padding: 8px 12px; border-radius: 6px;
+    cursor: pointer; font-size: 13px; font-family: var(--cipba-font-titulos);
+    font-weight: 600; white-space: nowrap; transition: 0.2s; flex: 1; text-align: center;
+    min-width: fit-content;
+  }
+  .nav-btn:hover, .nav-btn.active {
+    background: var(--cipba-verde-principal); color: var(--cipba-blanco); border-color: var(--cipba-verde-principal);
+  }
+  .nav-btn.btn-salir {
+    background: #fff0f0; color: #cf2e2e; border-color: #fca5a5;
+  }
+  .nav-btn.btn-salir:hover {
+    background: #cf2e2e; color: white;
+  }
+
+  main { max-width: 900px; margin: 0 auto; padding: 24px 16px; }
+
+  .card {
+    background: var(--cipba-blanco); border-radius: 8px; padding: 20px;
+    margin-bottom: 16px; box-shadow: 0 2px 8px rgba(20, 72, 74, 0.06);
+    border-top: 4px solid var(--cipba-verde-principal);
+  }
+
+  .nota { cursor: pointer; border-left: 4px solid #ccc; border-top: none; transition: .2s; }
+  .nota:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(20, 72, 74, 0.12); }
+  .nota.pendiente { border-left-color: #ff9800; }
+  .nota.en_tramite { border-left-color: var(--cipba-violeta-acento); }
+  .nota.respondida { border-left-color: var(--cipba-verde-principal); }
+  .nota.finalizada { border-left-color: var(--cipba-verde-oscuro); }
+  .nota.archivada { border-left-color: var(--cipba-gris-medio); }
+
+  .nota .num { font-size: 16px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .nota .asunto { font-size: 14px; margin: 6px 0; color: var(--cipba-gris-texto); }
+  .nota .meta { font-size: 12px; color: var(--cipba-gris-medio); }
+
+  .chip {
+    display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11px;
+    font-family: var(--cipba-font-titulos); font-weight: 600; background: #eee;
+    color: var(--cipba-gris-oscuro); text-transform: uppercase;
+  }
+  .chip.pendiente { background: #fff3e0; color: #e65100; }
+  .chip.en_tramite { background: #ede7f6; color: var(--cipba-violeta-acento); }
+  .chip.respondida { background: #e0f2f1; color: var(--cipba-verde-principal); }
+  .chip.finalizada { background: #e8f5e9; color: var(--cipba-verde-oscuro); }
+  .chip.archivada { background: #eceff1; color: var(--cipba-gris-medio); }
+  .chip.importada { background: var(--cipba-verde-claro); color: var(--cipba-verde-oscuro); }
+  .chip.adjunto { background: #fff3e0; color: #b45309; }
+  .chip.vencido { background: #ffebee; color: #b71c1c; }
+
+  label { display: block; font-size: 13px; font-family: var(--cipba-font-titulos); font-weight: 600; color: var(--cipba-verde-oscuro); margin-top: 12px; margin-bottom: 6px; }
+  input, select, textarea {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--cipba-verde-claro);
+    border-radius: 6px; font-size: 14px; font-family: var(--cipba-font-cuerpo);
+    color: var(--cipba-gris-texto); transition: border-color 0.2s; background: white;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--cipba-verde-principal); box-shadow: 0 0 0 3px rgba(0, 164, 138, 0.15); }
+  textarea { resize: vertical; min-height: 70px; }
+  input[type="file"] { padding: 8px; background: white; }
+
+  button.primary {
+    background: var(--cipba-verde-principal); color: var(--cipba-blanco); border: none;
+    padding: 12px 16px; border-radius: 6px; cursor: pointer; font-size: 15px;
+    font-family: var(--cipba-font-titulos); font-weight: 600; margin-top: 16px; width: 100%; transition: 0.2s;
+  }
+  button.primary:hover { background: var(--cipba-verde-oscuro); }
+  button.primary:disabled { opacity: .5; cursor: not-allowed; }
+
+  button.secondary {
+    background: var(--cipba-blanco); color: var(--cipba-verde-principal);
+    border: 1px solid var(--cipba-verde-principal); padding: 8px 16px; border-radius: 6px;
+    cursor: pointer; font-size: 13px; font-family: var(--cipba-font-titulos); font-weight: 600;
+  }
+  button.secondary:hover { background: var(--cipba-fondo-claro); }
+
+  .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .row > * { flex: 1; min-width: 140px; }
+
+  .error { color: #cf2e2e; font-size: 13px; margin-top: 8px; font-weight: 600; }
+  .success { color: var(--cipba-verde-principal); font-size: 13px; margin-top: 8px; font-weight: 600; }
+
+  .item { padding: 10px 0; border-bottom: 1px solid var(--cipba-fondo-claro); font-size: 13px; }
+  .item:last-child { border-bottom: none; }
+  .muted { color: var(--cipba-gris-medio); font-size: 13px; }
+
+  .fab {
+    position: fixed; bottom: 24px; right: 24px; background: var(--cipba-verde-principal);
+    color: white; border: none; width: 60px; height: 60px; border-radius: 50%; font-size: 30px;
+    cursor: pointer; box-shadow: 0 4px 15px rgba(0, 164, 138, 0.4);
+    display: flex; align-items: center; justify-content: center; transition: 0.2s; z-index: 100;
+  }
+  .fab:hover { background: var(--cipba-verde-oscuro); transform: scale(1.05); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 10px; border-bottom: 1px solid var(--cipba-fondo-claro); text-align: left; }
+  th { background: var(--cipba-fondo-claro); font-family: var(--cipba-font-titulos); color: var(--cipba-verde-oscuro); font-weight: 600; }
+
+  .form-tabs { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid var(--cipba-verde-claro); padding-bottom: 10px; flex-wrap: wrap; }
+  .form-tab { background: none; border: none; font-size: 15px; font-family: var(--cipba-font-titulos); font-weight: 600; color: var(--cipba-gris-medio); cursor: pointer; padding: 5px 10px; }
+  .form-tab.active { color: var(--cipba-verde-principal); border-bottom: 3px solid var(--cipba-verde-principal); margin-bottom: -12px; }
+
+  .login-wrapper { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 24px; max-width: 900px; margin: 60px auto; padding: 0 16px; }
+  .login-box { flex: 1; min-width: 320px; max-width: 400px; margin-bottom: 0; }
+  .login-box h2 { text-align: center; font-size: 24px; margin-top: 10px; }
+  .login-box p { text-align: center; margin-bottom: 20px; }
+  .logo-login { display: block; margin: 0 auto; height: 80px; }
+  .test-box { flex: 1; min-width: 280px; max-width: 340px; background: #fff; border-radius: 8px; padding: 20px; box-shadow: 0 2px 8px rgba(20, 72, 74, 0.06); border-top: 4px solid var(--cipba-violeta-acento); }
+  .test-box h3 { font-size: 18px; margin-bottom: 8px; color: var(--cipba-violeta-acento); }
+  .test-box p { font-size: 12px; margin-bottom: 16px; color: var(--cipba-gris-medio); }
+  .test-user { padding: 10px; margin-bottom: 8px; background: var(--cipba-fondo-claro); border-radius: 6px; cursor: pointer; transition: 0.2s; border: 1px solid transparent; }
+  .test-user:hover { border-color: var(--cipba-verde-principal); background: #d8f0ea; }
+  .test-user strong { display: block; font-size: 13px; color: var(--cipba-verde-oscuro); margin-bottom: 4px; }
+  .test-user code { font-size: 11px; color: var(--cipba-gris-texto); display: block; font-family: monospace; }
+  .test-user .rol-badge { display: inline-block; font-size: 10px; padding: 2px 6px; border-radius: 4px; background: var(--cipba-verde-principal); color: white; margin-top: 4px; font-weight: bold; }
+
+  .hoja-oficial { padding: 50px 60px; background: #ffffff; font-family: 'Open Sans', sans-serif; color: #333; width: 100%; max-width: 800px; margin: 0 auto; position: relative; overflow: hidden; box-sizing: border-box; border: 1px solid #ddd; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+  .hoja-watermark { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 55%; opacity: 0.07; z-index: 0; pointer-events: none; }
+  .hoja-content { position: relative; z-index: 1; }
+  .hoja-fecha { text-align: right; margin-bottom: 30px; font-size: 14px; }
+  .hoja-destinatario { margin-bottom: 30px; font-size: 14px; font-weight: bold; }
+  .hoja-referencia { margin-bottom: 30px; font-size: 14px; font-weight: bold; text-decoration: underline; }
+  .hoja-cuerpo { font-size: 14px; line-height: 1.8; margin-bottom: 40px; text-align: justify; white-space: pre-wrap; }
+  .hoja-firma { margin-top: 60px; display: flex; justify-content: flex-end; }
+  .hoja-firma-block { text-align: center; width: 250px; }
+  .hoja-firma-linea { border-top: 1px solid #333; margin-bottom: 5px; margin-top: 50px; }
+  .hoja-firma-texto { font-size: 12px; color: #555; }
+
+  .vinc-group { margin-bottom: 12px; }
+  .vinc-group h4 { font-family: var(--cipba-font-titulos); font-size: 13px; color: var(--cipba-gris-medio); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+  .vinc-item { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--cipba-fondo-claro); border-radius: 6px; margin-bottom: 6px; cursor: pointer; transition: 0.15s; border-left: 3px solid var(--cipba-verde-principal); }
+  .vinc-item:hover { background: #d8f0ea; }
+  .vinc-item .vinc-num { font-weight: 700; color: var(--cipba-verde-oscuro); font-family: var(--cipba-font-titulos); }
+  .vinc-item .vinc-asunto { flex: 1; font-size: 12px; color: var(--cipba-gris-texto); }
+
+  .adjunto-item { display: flex; align-items: center; gap: 10px; padding: 10px; background: var(--cipba-fondo-claro); border-radius: 6px; margin-bottom: 6px; }
+  .adjunto-item .adj-icon { font-size: 22px; }
+  .adjunto-item .adj-info { flex: 1; font-size: 12px; overflow: hidden; }
+  .adjunto-item .adj-name { font-weight: 600; color: var(--cipba-verde-oscuro); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .adjunto-item button { padding: 6px 12px; font-size: 12px; }
+
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 200; padding: 16px; }
+  .modal-box { background: white; border-radius: 10px; padding: 24px; max-width: 500px; width: 100%; max-height: 90vh; overflow-y: auto; border-top: 4px solid var(--cipba-verde-principal); }
+  .modal-box h3 { margin-bottom: 16px; font-size: 18px; }
+
+  .map-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+
+  @media (max-width: 768px) {
+    .login-wrapper { flex-direction: column; align-items: center; margin: 20px auto; }
+    .hoja-oficial { padding: 30px 20px; }
+    header h1 { font-size: 16px; }
+    header button { padding: 6px 10px; font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="view-login" class="hidden">
+  <div class="login-wrapper">
+    <div class="card login-box">
+      <img src="logo.png" alt="CIPBA D2" class="logo-login" onerror="this.style.display='none'">
+      <h2>Gestión de Notas</h2>
+      <p class="muted">Colegio de Ingenieros Distrito 2</p>
+      <form id="form-login">
+        <label>Correo Electrónico</label>
+        <input type="email" id="login-email" required placeholder="usuario@colegio.org">
+        <label>Contraseña</label>
+        <input type="password" id="login-pass" required placeholder="••••••••">
+        <button type="submit" class="primary" id="btn-login">Iniciar sesión</button>
+        <p class="error" id="login-error"></p>
+      </form>
+    </div>
+
+    <div class="test-box">
+      <h3>Accesos de Prueba</h3>
+      <p>Hacé clic en un usuario para cargar los datos automáticamente.</p>
+      <div class="test-user" onclick="autocompletar('admin@colegio.org', 'admin123')">
+        <strong>Administrador</strong><code>admin@colegio.org | admin123</code><span class="rol-badge">admin</span>
+      </div>
+      <div class="test-user" onclick="autocompletar('mesa@colegio.org', 'mesa123')">
+        <strong>Comunicación</strong><code>mesa@colegio.org | mesa123</code><span class="rol-badge">comunicacion</span>
+      </div>
+      <div class="test-user" onclick="autocompletar('tramite@colegio.org', 'tramite123')">
+        <strong>Técnica</strong><code>tramite@colegio.org | tramite123</code><span class="rol-badge">tecnica</span>
+      </div>
+      <div class="test-user" onclick="autocompletar('consulta@colegio.org', 'consulta123')">
+        <strong>Presidencia</strong><code>consulta@colegio.org | consulta123</code><span class="rol-badge">presidencia</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="view-app" class="hidden">
+  <header>
+    <div class="top-header">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <img src="logo.png" alt="CIPBA D2" onerror="this.style.display='none'">
+        <h1>Notas D2</h1>
+      </div>
+      <button id="btn-logout" class="nav-btn btn-salir" style="flex:0 0 auto;">Salir 🚪</button>
+    </div>
+    <nav class="nav-bar">
+      <button id="btn-nav-lista" class="nav-btn active">📋 Listado</button>
+      <button id="btn-nav-buscar" class="nav-btn">🔍 Buscar</button>
+      <button id="btn-nav-reportes" class="nav-btn">📊 Reportes</button>
+      <button id="btn-nav-usuarios" class="nav-btn">👥 Usuarios</button>
+      <button id="btn-nav-importar" class="nav-btn">📁 Importar</button>
+      <button id="btn-nav-ayuda" class="nav-btn">❓ Ayuda</button>
+    </nav>
+  </header>
+
+  <main>
+    <div id="tab-lista">
+      <div id="lista-container"></div>
+      <button class="fab" id="btn-nueva" title="Nueva nota">+</button>
+    </div>
+
+    <div id="tab-detalle" class="hidden">
+      <button class="secondary" onclick="mostrarTab('lista')">← Volver al listado</button>
+
+      <div class="card" style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap; background:var(--cipba-fondo-claro);">
+        <button class="secondary" style="background:white;" onclick="imprimirNota()">🖨️ Imprimir / Ver Plantilla</button>
+        <button class="secondary" style="background:white;" onclick="exportarPDF()">⬇️ Descargar PDF</button>
+        <button class="secondary" style="background:white;" onclick="exportarWord()">⬇️ Descargar Word</button>
+        <button class="secondary" style="background:white;" onclick="editarNotaActual()">✏️ Modificar</button>
+        <button class="secondary" style="background:white;" onclick="enviarPorMail()">✉️ Enviar por Mail</button>
+        <button class="secondary" style="background:white;" onclick="abrirModalAdjuntar()">📎 Adjuntar archivo</button>
+        <button class="secondary" style="background:white;" onclick="abrirModalVincular()">🔗 Vincular otra nota</button>
+      </div>
+
+      <div id="detalle-container" style="margin-top:16px;"></div>
+
+      <button class="primary" id="btn-responder-detalle" style="margin-bottom:40px;">Responder / Vincular Nota</button>
+    </div>
+
+    <div id="tab-form" class="hidden">
+      <button class="secondary" onclick="mostrarTab('lista')">← Volver al listado</button>
+      <div class="card" style="margin-top:16px;">
+        <h2 id="form-titulo">Registrar Nota</h2>
+        <p class="muted" id="form-vinculo-msg" style="margin-top:4px; margin-bottom:12px;"></p>
+
+        <div class="form-tabs" id="form-tabs-modo">
+          <button type="button" class="form-tab active" onclick="cambiarModoCarga('linea')">Redactar en línea</button>
+          <button type="button" class="form-tab" onclick="cambiarModoCarga('archivo')">Subir archivo (Word / TXT)</button>
+        </div>
+
+        <form id="form-nota">
+          <div class="row">
+            <div>
+              <label>Tipo de Nota</label>
+              <select id="f-tipo">
+                <option value="recibida">Entrada (Recibida)</option>
+                <option value="enviada">Salida (Enviada)</option>
+                <option value="interna">Interna</option>
+              </select>
+              <p class="muted" style="margin-top:4px; font-size:11px;">El número se asigna automáticamente: E-año-nro / S-año-nro / I-año-nro.</p>
+            </div>
+            <div>
+              <label>Estado</label>
+              <select id="f-estado">
+                <option value="pendiente">Pendiente</option>
+                <option value="en_tramite">En trámite</option>
+                <option value="respondida">Respondida</option>
+                <option value="finalizada">Finalizada</option>
+                <option value="archivada">Archivada</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row">
+            <div><label>Fecha de emisión</label><input type="date" id="f-emision" required></div>
+            <div><label>Fecha de recepción</label><input type="date" id="f-recepcion"></div>
+          </div>
+
+          <div class="row">
+            <div><label>Remitente</label><input type="text" id="f-remitente" required placeholder="Nombre o entidad"></div>
+            <div><label>Destinatario</label><input type="text" id="f-destinatario" required placeholder="Nombre o entidad"></div>
+          </div>
+
+          <label>Asunto / Referencia</label>
+          <input type="text" id="f-asunto" required placeholder="Ej: Solicitud de inspección">
+
+          <div id="modo-linea">
+            <label>Cuerpo de la Nota</label>
+            <textarea id="f-cuerpo" style="min-height:150px;" placeholder="Escriba aquí el texto que irá en el cuerpo de la nota oficial..."></textarea>
+          </div>
+
+          <div id="modo-archivo" class="hidden">
+            <label>Subir archivo (Word .docx o Texto .txt)</label>
+            <input type="file" id="f-archivo" accept=".docx,.txt">
+            <p class="muted" style="margin-top: 5px;">El texto del archivo se extraerá automáticamente.</p>
+          </div>
+
+          <label>N° Expediente (opcional)</label>
+          <input type="text" id="f-expediente">
+
+          <label>Adjuntos (PDF, imágenes, Word — opcional)</label>
+          <input type="file" id="f-adjuntos" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.xlsx,.xls">
+          <p class="muted" style="margin-top:4px; font-size:11px;">Se subirán a Supabase Storage al guardar.</p>
+
+          <div id="form-vinculo-tipo" class="hidden">
+            <label>Tipo de relación con la nota vinculada</label>
+            <select id="f-link-tipo">
+              <option value="respuesta">Respuesta (esta nota responde a la anterior)</option>
+              <option value="antecedente">Antecedente (esta nota es antecedente)</option>
+              <option value="copia">Copia</option>
+              <option value="derivada">Derivada</option>
+            </select>
+          </div>
+
+          <button type="submit" class="primary" id="btn-guardar">Guardar Nota</button>
+          <p class="error" id="form-error"></p>
+          <p class="success" id="form-success"></p>
+        </form>
+      </div>
+    </div>
+
+    <div id="tab-buscar" class="hidden">
+      <div class="card">
+        <h2>Buscar Notas</h2>
+        <form id="form-buscar">
+          <label>Búsqueda por texto</label>
+          <input type="text" id="b-texto" placeholder="Número, asunto, remitente...">
+          <div class="row">
+            <div>
+              <label>Estado</label>
+              <select id="b-estado">
+                <option value="">Todos los estados</option>
+                <option value="pendiente">Pendiente</option>
+                <option value="en_tramite">En trámite</option>
+                <option value="respondida">Respondida</option>
+                <option value="finalizada">Finalizada</option>
+                <option value="archivada">Archivada</option>
+              </select>
+            </div>
+            <div>
+              <label>Tipo</label>
+              <select id="b-tipo">
+                <option value="">Todos los tipos</option>
+                <option value="recibida">Entrada</option>
+                <option value="enviada">Salida</option>
+                <option value="interna">Interna</option>
+              </select>
+            </div>
+          </div>
+          <div class="row">
+            <div><label>Desde</label><input type="date" id="b-desde"></div>
+            <div><label>Hasta</label><input type="date" id="b-hasta"></div>
+          </div>
+          <button type="submit" class="primary">Buscar</button>
+        </form>
+      </div>
+      <div id="buscar-resultados"></div>
+    </div>
+
+    <div id="tab-reportes" class="hidden">
+      <div class="card">
+        <h2>Reportes e Informes</h2>
+        <form id="form-reporte">
+          <div class="row">
+            <div>
+              <label>Tipo de Nota</label>
+              <select id="r-tipo">
+                <option value="">Todos los tipos (Entradas, Salidas, Internas)</option>
+                <option value="recibida">📥 Entradas (Notas Recibidas)</option>
+                <option value="enviada">📤 Salidas (Notas Enviadas)</option>
+                <option value="interna">📄 Notas Internas</option>
+              </select>
+            </div>
+            <div>
+              <label>Estado</label>
+              <select id="r-estado">
+                <option value="">Todos los estados</option>
+                <option value="pendiente">Pendiente</option>
+                <option value="en_tramite">En trámite</option>
+                <option value="respondida">Respondida</option>
+                <option value="finalizada">Finalizada</option>
+                <option value="archivada">Archivada</option>
+              </select>
+            </div>
+          </div>
+          <div class="row">
+            <div><label>Desde</label><input type="date" id="r-desde"></div>
+            <div><label>Hasta</label><input type="date" id="r-hasta"></div>
+          </div>
+          <button type="submit" class="primary">Generar Reporte</button>
+        </form>
+        <div class="row" style="margin-top:12px;">
+          <button type="button" class="secondary" style="flex:1;" onclick="generarReporteRapido('recibida')">📥 Solo Recibidas (Entradas)</button>
+          <button type="button" class="secondary" style="flex:1;" onclick="generarReporteRapido('enviada')">📤 Solo Enviadas (Salidas)</button>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <button type="button" class="secondary" style="flex:1;" onclick="generarReporteVencidos()">⚠️ Pendientes vencidos (+30 días)</button>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <button type="button" class="secondary" id="btn-exp-csv" style="flex:1;">⬇️ Exportar a Excel (CSV)</button>
+          <button type="button" class="secondary" style="flex:1;" onclick="exportarReportePDF()">⬇️ Exportar a PDF</button>
+        </div>
+
+        <div style="margin-top:16px; padding-top:16px; border-top:1px solid var(--cipba-verde-claro);">
+          <h3 style="font-size:16px; color:var(--cipba-violeta-acento); margin-bottom:6px;">☁️ Respaldos de Base de Datos (Cloudflare / Manual)</h3>
+          <p class="muted" style="margin-bottom:12px;">Descargá una copia de seguridad manual en JSON o configurá la automatización semanal en Cloudflare.</p>
+          <div class="row">
+            <button type="button" class="secondary" style="flex:1; border-color:var(--cipba-violeta-acento); color:var(--cipba-violeta-acento);" onclick="descargarRespaldoJSONCompleto()">💾 Descargar Respaldo Completo (JSON)</button>
+            <button type="button" class="secondary" style="flex:1;" onclick="abrirModalCloudflareBackup()">☁️ Configurar Respaldo Semanal Cloudflare</button>
+          </div>
+        </div>
+      </div>
+      <div id="reporte-resultados"></div>
+    </div>
+
+    <div id="tab-usuarios" class="hidden">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+          <div>
+            <h2>Gestión de Usuarios y Permisos</h2>
+            <p class="muted">Configuración de cuentas y niveles de acceso para el personal del Colegio.</p>
+          </div>
+          <button class="primary" style="width:auto; margin-top:0;" onclick="abrirModalCrearUsuario()">➕ Crear Nuevo Usuario</button>
+        </div>
+
+        <div style="background:var(--cipba-fondo-claro); padding:12px 16px; border-radius:6px; margin-bottom:16px; border-left:4px solid var(--cipba-verde-principal); font-size:12px; line-height:1.5;">
+          <b>ℹ️ Niveles de Permiso:</b>
+          <ul style="margin-left:16px; margin-top:4px;">
+            <li>👑 <b>Administrador (`admin`):</b> Acceso total (gestión de usuarios, importación, creación y edición de notas).</li>
+            <li>✍️ <b>Técnica / Comunicación (`tecnica`, `comunicacion`):</b> Carga, modificación y vinculación de notas.</li>
+            <li>👁️ <b>Consulta / Presidencia (`consulta`, `presidencia`):</b> Solo lectura (búsqueda, consulta de historial y reportes).</li>
+          </ul>
+        </div>
+
+        <div id="usuarios-lista"></div>
+      </div>
+    </div>
+
+    <div id="tab-importar" class="hidden">
+      <div class="card">
+        <h2>Importar Notas del Sistema Anterior</h2>
+
+        <div class="form-tabs" id="import-tabs">
+          <button type="button" class="form-tab active" onclick="cambiarModoImport('excel')">📊 Subir Excel</button>
+          <button type="button" class="form-tab" onclick="cambiarModoImport('csv')">📋 Pegar CSV</button>
+        </div>
+
+        <div id="import-modo-excel">
+          <label>Seleccioná el archivo Excel (.xlsx, .xls) o CSV</label>
+          <input type="file" id="import-excel-file" accept=".xlsx,.xls,.csv" onchange="leerExcelSubido(event)">
+          <p class="muted" style="margin-top:4px; font-size:11px;">Se lee la primera hoja del archivo. Después vas a poder indicar qué columna corresponde a cada campo.</p>
+          <div id="import-excel-preview"></div>
+        </div>
+
+        <div id="import-modo-csv" class="hidden">
+          <p class="muted" style="margin-bottom:12px;">
+            Formato esperado: <code>TIPO,FECHA,REMITENTE,DESTINATARIO,ASUNTO,ESTADO,NUMERO_VIEJO,EXPEDIENTE,CUERPO</code>
+          </p>
+          <textarea id="import-textarea" style="min-height:200px; font-family:monospace; font-size:12px;" placeholder="recibida,2023-05-10,Ministerio de Obras,Presidencia,Envío de planos,pendiente,1250,EXP-123,Texto..."></textarea>
+          <button type="button" class="primary" onclick="procesarImportacionCSV()" id="btn-importar">Procesar e Importar</button>
+          <p class="error" id="import-error"></p>
+          <p class="success" id="import-success"></p>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-ayuda" class="hidden">
+      <div class="card">
+        <h2>Manual de Uso</h2>
+        <h3 style="margin-top: 20px; margin-bottom: 10px; color: var(--cipba-verde-principal);">1. Redactar y Guardar una nota</h3>
+        <p style="font-size: 14px; line-height: 1.6;">Tocá el botón <b>+</b>. Podés escribir en línea o subir Word/TXT. También podés adjuntar PDFs e imágenes. Los números se asignan automáticamente: <b>E-año-nro</b> para entradas, <b>S-año-nro</b> para salidas, <b>I-año-nro</b> para internas.</p>
+
+        <h3 style="margin-top: 20px; margin-bottom: 10px; color: var(--cipba-verde-principal);">2. Vincular notas</h3>
+        <p style="font-size: 14px; line-height: 1.6;">Desde el detalle de cualquier nota, usá <b>Vincular otra nota</b> o <b>Responder</b>. Las notas relacionadas aparecen agrupadas por tipo.</p>
+
+        <h3 style="margin-top: 20px; margin-bottom: 10px; color: var(--cipba-verde-principal);">3. Exportar e Imprimir</h3>
+        <p style="font-size: 14px; line-height: 1.6;">Cada nota tiene botones para imprimir con la plantilla oficial o descargarla en <b>PDF</b> / <b>Word</b>.</p>
+
+        <h3 style="margin-top: 20px; margin-bottom: 10px; color: var(--cipba-verde-principal);">4. Reportes</h3>
+        <p style="font-size: 14px; line-height: 1.6;">Filtrá por estado y período. También hay un reporte de <b>pendientes vencidos</b>. Exportá a CSV o PDF.</p>
+
+        <h3 style="margin-top: 20px; margin-bottom: 10px; color: var(--cipba-verde-principal);">5. Importar del Sistema Viejo</h3>
+        <p style="font-size: 14px; line-height: 1.6;">Subí un archivo <b>Excel</b> (.xlsx, .xls) o pegá un CSV. El sistema autodetecta las columnas y podés corregir el mapeo. Los números originales se prefijan con <b>A-año-</b> y se marca la nota como importada.</p>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div id="modal" class="modal-overlay hidden" onclick="if(event.target===this)cerrarModal()">
+  <div class="modal-box" id="modal-content"></div>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://gfhxawxufxxxatqvzutu.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_306ZbXfgGO7P0YSww7mbuw_GHSilt4-';
+
+let sb = null;
+try {
+  if (window.supabase) {
+    const customStorage = (() => {
+      try {
+        window.localStorage.setItem('__test__', '1');
+        window.localStorage.removeItem('__test__');
+        return window.localStorage;
+      } catch (e) {
+        const memoryStore = {};
+        return {
+          getItem: key => memoryStore[key] || null,
+          setItem: (key, value) => { memoryStore[key] = value; },
+          removeItem: key => { delete memoryStore[key]; }
+        };
+      }
+    })();
+
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+      auth: { persistSession: true, storage: customStorage }
+    });
+  }
+} catch (e) {
+  console.error("Error inicializando Supabase:", e);
+}
+
+let usuarioActual = null;
+let notaVinculoId = null;
+let notaActualDetalle = null;
+let modoCarga = 'linea';
+let reporteActual = [];
+let importRows = null;
+let importHeaders = null;
+
+const $ = id => document.getElementById(id);
+const esc = s => (s ?? '').toString().replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtFecha = iso => iso ? new Date(iso + 'T00:00:00').toLocaleDateString('es-AR') : '—';
+const fmtTs = iso => iso ? new Date(iso).toLocaleString('es-AR') : '';
+const chip = e => `<span class="chip ${e}">${e.replaceAll('_',' ')}</span>`;
+const fmtBytes = b => {
+  if (!b) return '';
+  if (b < 1024) return b + ' B';
+  if (b < 1024*1024) return (b/1024).toFixed(1) + ' KB';
+  return (b/1024/1024).toFixed(2) + ' MB';
+};
+const iconMime = mime => {
+  if (!mime) return '📄';
+  if (mime.includes('pdf')) return '📕';
+  if (mime.includes('word') || mime.includes('doc')) return '📘';
+  if (mime.includes('image')) return '🖼️';
+  if (mime.includes('sheet') || mime.includes('excel')) return '📗';
+  return '📄';
+};
+
+function autocompletar(email, pass) {
+  $('login-email').value = email;
+  $('login-pass').value = pass;
+  $('login-email').focus();
+}
+
+function mostrarTab(tab) {
+  ['lista','detalle','form','buscar','reportes','usuarios','importar','ayuda'].forEach(t => $('tab-'+t).classList.add('hidden'));
+  $('tab-'+tab).classList.remove('hidden');
+
+  const navMap = {
+    lista: 'btn-nav-lista',
+    buscar: 'btn-nav-buscar',
+    reportes: 'btn-nav-reportes',
+    usuarios: 'btn-nav-usuarios',
+    importar: 'btn-nav-importar',
+    ayuda: 'btn-nav-ayuda'
+  };
+
+  Object.values(navMap).forEach(id => {
+    const btn = $(id);
+    if (btn) btn.classList.remove('active');
+  });
+
+  if (navMap[tab] && $(navMap[tab])) {
+    $(navMap[tab]).classList.add('active');
+  }
+
+  if (tab === 'lista') cargarLista();
+  if (tab === 'usuarios') cargarUsuarios();
+}
+
+function cambiarModoCarga(modo) {
+  modoCarga = modo;
+  const tabs = document.querySelectorAll('#form-tabs-modo .form-tab');
+  tabs.forEach(t => t.classList.remove('active'));
+  if (modo === 'linea') {
+    tabs[0].classList.add('active');
+    $('modo-linea').classList.remove('hidden');
+    $('modo-archivo').classList.add('hidden');
+  } else {
+    tabs[1].classList.add('active');
+    $('modo-linea').classList.add('hidden');
+    $('modo-archivo').classList.remove('hidden');
+  }
+}
+
+function abrirModal(html) {
+  $('modal-content').innerHTML = html;
+  $('modal').classList.remove('hidden');
+}
+function cerrarModal() {
+  $('modal').classList.add('hidden');
+  $('modal-content').innerHTML = '';
+}
+
+async function cargarUsuario() {
+  if (!sb) return null;
+  try {
+    const { data: { user }, error: authError } = await sb.auth.getUser();
+    if (authError || !user) return null;
+    let { data: perfil } = await sb.from('usuarios').select('*').eq('id', user.id).maybeSingle();
+    if (!perfil) {
+      const { data: nuevoPerfil, error: insertError } = await sb.from('usuarios').insert({
+        id: user.id, email: user.email, nombre: user.email.split('@')[0], rol: 'consulta', activo: true
+      }).select().single();
+      if (insertError) return { id: user.id, email: user.email, nombre: 'Usuario', rol: 'consulta', activo: true };
+      perfil = nuevoPerfil;
+    }
+    if (perfil && perfil.activo === false) {
+      await sb.auth.signOut();
+      alert('Esta cuenta ha sido desactivada por el administrador.');
+      return null;
+    }
+    return perfil;
+  } catch (e) { return null; }
+}
+
+function aplicarPermisosSegunRol() {
+  const rol = usuarioActual?.rol || 'consulta';
+  const esAdmin = rol === 'admin';
+  const puedeEditar = esAdmin || rol === 'tecnica' || rol === 'comunicacion';
+
+  const fab = $('btn-nueva');
+  if (fab) fab.classList.toggle('hidden', !puedeEditar);
+
+  const navImportar = $('btn-nav-importar');
+  if (navImportar) navImportar.classList.toggle('hidden', !puedeEditar);
+
+  const navUsuarios = $('btn-nav-usuarios');
+  if (navUsuarios) navUsuarios.classList.toggle('hidden', !esAdmin);
+}
+
+function render() {
+  if (usuarioActual) {
+    $('view-login').classList.add('hidden');
+    $('view-app').classList.remove('hidden');
+    aplicarPermisosSegunRol();
+    mostrarTab('lista');
+  } else {
+    $('view-app').classList.add('hidden');
+    $('view-login').classList.remove('hidden');
+  }
+}
+
+if (sb) {
+  sb.auth.onAuthStateChange(async () => {
+    usuarioActual = await cargarUsuario();
+    render();
+  });
+}
+
+async function cargarLista() {
+  const cont = $('lista-container');
+  cont.innerHTML = '<div class="card muted">Cargando notas...</div>';
+  const { data, error } = await sb.from('notas').select('*').order('creado_en', { ascending: false }).limit(100);
+  if (error) { cont.innerHTML = `<div class="card error">${esc(error.message)}</div>`; return; }
+  if (!data.length) { cont.innerHTML = '<div class="card muted">No hay notas registradas.</div>'; return; }
+
+  cont.innerHTML = data.map(n => {
+    const tipoLabel = n.tipo === 'recibida' ? 'ENTRADA' : n.tipo === 'enviada' ? 'SALIDA' : 'INTERNA';
+    return `
+    <div class="card nota ${n.estado}" onclick="abrirDetalle('${n.id}')">
+      <div class="num">
+        ${esc(n.numero_correlativo)} ${chip(n.estado)}
+        ${n.es_importada ? '<span class="chip importada">Importada</span>' : ''}
+      </div>
+      <div class="asunto">${esc(n.asunto)}</div>
+      <div class="meta">${tipoLabel} · ${esc(n.remitente)} → ${esc(n.destinatario)} · ${fmtFecha(n.fecha_emision)}</div>
+    </div>`;
+  }).join('');
+}
+
+async function abrirDetalle(id) {
+  mostrarTab('detalle');
+  const cont = $('detalle-container');
+  cont.innerHTML = '<div class="card muted">Cargando detalle...</div>';
+
+  const { data: nota } = await sb.from('notas').select('*').eq('id', id).single();
+  const { data: hist } = await sb.from('historial_acciones').select('*').eq('nota_id', id).order('creado_en', { ascending: false });
+  const { data: vinc } = await sb.from('vinculos_notas')
+    .select('id,tipo_relacion,nota_origen_id,nota_relacionada_id,origen:notas!vinculos_notas_nota_origen_id_fkey(id,numero_correlativo,asunto),relacionada:notas!vinculos_notas_nota_relacionada_id_fkey(id,numero_correlativo,asunto)')
+    .or(`nota_origen_id.eq.${id},nota_relacionada_id.eq.${id}`);
+  const { data: adjuntos } = await sb.from('archivos').select('*').eq('nota_id', id).order('subido_en', { ascending: false });
+
+  if (!nota) { cont.innerHTML = '<div class="card error">Nota no encontrada</div>'; return; }
+  notaActualDetalle = nota;
+
+  const cuerpoTexto = nota.cuerpo_nota ? esc(nota.cuerpo_nota) : "De mi mayor consideración:<br><br>Tengo el agrado de dirigirme a ustedes en relación al asunto de referencia. Sin otro particular, saludo a ustedes atentamente.";
+
+  const grupos = { respuestaOrigen: [], respuestaRelacionada: [], antecedente: [], copia: [], derivada: [] };
+  (vinc || []).forEach(v => {
+    const esOrigen = v.nota_origen_id === id;
+    const rel = esOrigen ? v.relacionada : v.origen;
+    if (!rel) return;
+    if (v.tipo_relacion === 'respuesta') {
+      if (esOrigen) grupos.respuestaOrigen.push(rel);
+      else grupos.respuestaRelacionada.push(rel);
+    } else if (v.tipo_relacion === 'antecedente') {
+      grupos.antecedente.push(rel);
+    } else if (v.tipo_relacion === 'copia') {
+      grupos.copia.push(rel);
+    } else if (v.tipo_relacion === 'derivada') {
+      grupos.derivada.push(rel);
+    }
+  });
+
+  const renderVinculos = () => {
+    const total = grupos.respuestaOrigen.length + grupos.respuestaRelacionada.length + grupos.antecedente.length + grupos.copia.length + grupos.derivada.length;
+    if (!total) return '<div class="muted">No hay vínculos con otras notas.</div>';
+    const bloque = (titulo, items) => {
+      if (!items.length) return '';
+      return `<div class="vinc-group">
+        <h4>${titulo}</h4>
+        ${items.map(r => `<div class="vinc-item" onclick="abrirDetalle('${r.id}')">
+          <span class="vinc-num">${esc(r.numero_correlativo)}</span>
+          <span class="vinc-asunto">${esc(r.asunto)}</span>
+          <span class="muted">→</span>
+        </div>`).join('')}
+      </div>`;
+    };
+    return `
+      ${bloque('Esta nota responde a:', grupos.respuestaOrigen)}
+      ${bloque('Notas que responden a esta:', grupos.respuestaRelacionada)}
+      ${bloque('Antecedentes relacionados:', grupos.antecedente)}
+      ${bloque('Copias:', grupos.copia)}
+      ${bloque('Derivaciones:', grupos.derivada)}
+    `;
+  };
+
+  const renderAdjuntos = () => {
+    if (!adjuntos || !adjuntos.length) return '<div class="muted">Sin archivos adjuntos.</div>';
+    return adjuntos.map(a => `
+      <div class="adjunto-item">
+        <span class="adj-icon">${iconMime(a.tipo_mime)}</span>
+        <div class="adj-info">
+          <div class="adj-name">${esc(a.nombre_original)}</div>
+          <div class="muted">${fmtBytes(a.tamano_bytes)} · ${fmtTs(a.subido_en)}</div>
+        </div>
+        <button class="secondary" onclick="descargarAdjunto('${esc(a.ruta_storage)}', '${esc(a.nombre_original)}')">Descargar</button>
+        <button class="secondary" style="color:#cf2e2e; border-color:#cf2e2e;" onclick="eliminarAdjunto('${a.id}', '${esc(a.ruta_storage)}', '${id}')">✕</button>
+      </div>
+    `).join('');
+  };
+
+  cont.innerHTML = `
+    <div id="hoja-exportable" class="hoja-oficial">
+      <img src="logo.png" class="hoja-watermark" alt="" onerror="this.style.display='none'">
+      <div class="hoja-content">
+        <div class="hoja-fecha">Mar del Plata, ${fmtFecha(nota.fecha_emision)}</div>
+        <div class="hoja-destinatario">
+          Sres. ${esc(nota.destinatario).toUpperCase()}<br>
+          S / D
+        </div>
+        <div class="hoja-referencia">
+          REF: NOTA N° ${nota.numero_correlativo} - ${esc(nota.asunto).toUpperCase()}
+        </div>
+        <div class="hoja-cuerpo">
+          ${cuerpoTexto}
+        </div>
+        <div class="hoja-firma">
+          <div class="hoja-firma-block">
+            <div class="hoja-firma-linea"></div>
+            <div class="hoja-firma-texto">
+              <b>Firma y Sello</b><br>
+              Presidencia / Mesa de Partes<br>
+              Colegio de Ingenieros Distrito 2
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-bottom:12px; font-size:18px;">Notas Relacionadas</h3>
+      ${renderVinculos()}
+    </div>
+
+    <div class="card">
+      <h3 style="margin-bottom:12px; font-size:18px;">Archivos Adjuntos</h3>
+      ${renderAdjuntos()}
+    </div>
+
+    <div class="card">
+      <h3 style="margin-bottom:12px; font-size:18px;">Historial de Acciones</h3>
+      ${(!hist || !hist.length) ? '<div class="muted">Sin movimientos registrados.</div>' :
+        hist.map(h => `<div class="item"><b>${esc(h.accion.replaceAll('_',' ')).toUpperCase()}</b><br><span class="muted">${fmtTs(h.creado_en)}</span></div>`).join('')}
+    </div>
+  `;
+
+  $('btn-responder-detalle').onclick = () => responderNota(id);
+}
+
+function responderNota(id) {
+  notaVinculoId = id;
+  abrirFormulario(true);
+}
+
+async function descargarAdjunto(ruta, nombre) {
+  const { data, error } = await sb.storage.from('documentos').createSignedUrl(ruta, 3600);
+  if (error) { alert('Error: ' + error.message); return; }
+  const a = document.createElement('a');
+  a.href = data.signedUrl;
+  a.download = nombre;
+  a.target = '_blank';
+  a.click();
+}
+
+async function eliminarAdjunto(id, ruta, notaId) {
+  if (!confirm('¿Eliminar este adjunto?')) return;
+  await sb.storage.from('documentos').remove([ruta]);
+  await sb.from('archivos').delete().eq('id', id);
+  abrirDetalle(notaId);
+}
+
+async function subirArchivoAStorage(file, notaId) {
+  const filePath = `${notaId}/${Date.now()}_${file.name}`;
+  const { error: upErr } = await sb.storage.from('documentos').upload(filePath, file);
+  if (upErr) throw upErr;
+  const { error: insErr } = await sb.from('archivos').insert({
+    nota_id: notaId,
+    nombre_original: file.name,
+    ruta_storage: filePath,
+    tipo_mime: file.type,
+    tamano_bytes: file.size,
+    subido_por: usuarioActual?.id || null
+  });
+  if (insErr) throw insErr;
+}
+
+function abrirModalAdjuntar() {
+  if (!notaActualDetalle) return;
+  abrirModal(`
+    <h3>Adjuntar archivo</h3>
+    <p class="muted" style="margin-bottom:12px;">A la nota ${esc(notaActualDetalle.numero_correlativo)}</p>
+    <input type="file" id="modal-file" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.xlsx,.xls">
+    <p class="error" id="modal-error"></p>
+    <div style="display:flex; gap:8px; margin-top:16px;">
+      <button class="secondary" style="flex:1;" onclick="cerrarModal()">Cancelar</button>
+      <button class="primary" style="flex:1; margin-top:0;" id="modal-btn-subir" onclick="subirDesdeModal()">Subir</button>
+    </div>
+  `);
+}
+
+async function subirDesdeModal() {
+  const input = $('modal-file');
+  const btn = $('modal-btn-subir');
+  const errCont = $('modal-error');
+  errCont.textContent = '';
+  if (!input.files.length) { errCont.textContent = 'Seleccioná al menos un archivo.'; return; }
+  btn.disabled = true; btn.textContent = 'Subiendo...';
+  try {
+    for (const file of input.files) {
+      await subirArchivoAStorage(file, notaActualDetalle.id);
+    }
+    cerrarModal();
+    abrirDetalle(notaActualDetalle.id);
+  } catch (err) {
+    errCont.textContent = err.message || String(err);
+    btn.disabled = false; btn.textContent = 'Subir';
+  }
+}
+
+function abrirModalVincular() {
+  if (!notaActualDetalle) return;
+  abrirModal(`
+    <h3>Vincular otra nota</h3>
+    <p class="muted" style="margin-bottom:12px;">Nota actual: ${esc(notaActualDetalle.numero_correlativo)}</p>
+    <label>Número de la otra nota</label>
+    <input type="text" id="modal-vinc-num" placeholder="Ej: E-2026-0001">
+    <label>Tipo de relación</label>
+    <select id="modal-vinc-tipo">
+      <option value="antecedente">Antecedente</option>
+      <option value="respuesta">Respuesta</option>
+      <option value="copia">Copia</option>
+      <option value="derivada">Derivada</option>
+    </select>
+    <p class="error" id="modal-error"></p>
+    <div style="display:flex; gap:8px; margin-top:16px;">
+      <button class="secondary" style="flex:1;" onclick="cerrarModal()">Cancelar</button>
+      <button class="primary" style="flex:1; margin-top:0;" id="modal-btn-vinc" onclick="confirmarVinculo()">Vincular</button>
+    </div>
+  `);
+}
+
+async function confirmarVinculo() {
+  const num = $('modal-vinc-num').value.trim();
+  const tipo = $('modal-vinc-tipo').value;
+  const errCont = $('modal-error');
+  errCont.textContent = '';
+  if (!num) { errCont.textContent = 'Ingresá un número.'; return; }
+
+  const { data: otra, error: qErr } = await sb.from('notas').select('id').eq('numero_correlativo', num).maybeSingle();
+  if (qErr || !otra) { errCont.textContent = 'No se encontró la nota ' + num; return; }
+
+  const { error } = await sb.from('vinculos_notas').insert({
+    nota_origen_id: notaActualDetalle.id,
+    nota_relacionada_id: otra.id,
+    tipo_relacion: tipo
+  });
+  if (error) { errCont.textContent = error.message; return; }
+
+  cerrarModal();
+  abrirDetalle(notaActualDetalle.id);
+}
+
+function imprimirNota() {
+  const element = $('hoja-exportable');
+  const printWindow = window.open('', '', 'height=800,width=800');
+  printWindow.document.write('<html><head><title>Imprimir Nota</title>');
+  printWindow.document.write('<style>');
+  printWindow.document.write(`
+    body { font-family: 'Open Sans', sans-serif; margin: 0; padding: 20px; }
+    .hoja-oficial { padding: 50px 60px; background: #fff; max-width: 800px; margin: 0 auto; position: relative; box-sizing: border-box; border: 1px solid #ccc; }
+    .hoja-watermark { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 55%; opacity: 0.07; z-index: 0; }
+    .hoja-content { position: relative; z-index: 1; }
+    .hoja-fecha { text-align: right; margin-bottom: 30px; font-size: 14px; }
+    .hoja-destinatario { margin-bottom: 30px; font-size: 14px; font-weight: bold; }
+    .hoja-referencia { margin-bottom: 30px; font-size: 14px; font-weight: bold; text-decoration: underline; }
+    .hoja-cuerpo { font-size: 14px; line-height: 1.8; margin-bottom: 40px; text-align: justify; white-space: pre-wrap; }
+    .hoja-firma { margin-top: 60px; display: flex; justify-content: flex-end; }
+    .hoja-firma-block { text-align: center; width: 250px; }
+    .hoja-firma-linea { border-top: 1px solid #333; margin-bottom: 5px; margin-top: 50px; }
+    .hoja-firma-texto { font-size: 12px; color: #555; }
+    @media print { .hoja-oficial { border: none; padding: 0; } }
+  `);
+  printWindow.document.write('</style></head><body>');
+  printWindow.document.write(element.innerHTML);
+  printWindow.document.write('</body></html>');
+  printWindow.document.close();
+  printWindow.focus();
+  setTimeout(() => { printWindow.print(); }, 500);
+}
+
+function exportarPDF() {
+  if (!notaActualDetalle) return;
+  const element = $('hoja-exportable');
+  html2pdf().set({
+    margin: 0, filename: `Nota_${notaActualDetalle.numero_correlativo}.pdf`,
+    image: { type: 'jpeg', quality: 0.98 },
+    html2canvas: { scale: 2, useCORS: true },
+    jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' }
+  }).from(element).save();
+}
+
+function exportarWord() {
+  if (!notaActualDetalle) return;
+  const element = $('hoja-exportable');
+  const header = "<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>Nota</title></head><body>";
+  const footer = "</body></html>";
+  const styles = `<style>body{font-family:Arial,sans-serif;font-size:12pt;} .hoja-oficial{padding:40px;} .hoja-fecha{text-align:right;margin-bottom:30px;} .hoja-destinatario{margin-bottom:30px;font-weight:bold;} .hoja-referencia{margin-bottom:30px;font-weight:bold;text-decoration:underline;} .hoja-cuerpo{line-height:1.6;text-align:justify;} .hoja-firma{margin-top:80px;} .hoja-firma-block{text-align:center;width:250px;float:right;} .hoja-firma-linea{border-top:1px solid #000;margin-bottom:5px;} .hoja-watermark{display:none;}</style>`;
+  const sourceHTML = header + styles + element.innerHTML + footer;
+  const source = 'data:application/vnd.ms-word;charset=utf-8,' + encodeURIComponent(sourceHTML);
+  const fileDownload = document.createElement("a");
+  document.body.appendChild(fileDownload);
+  fileDownload.href = source;
+  fileDownload.download = `Nota_${notaActualDetalle.numero_correlativo}.doc`;
+  fileDownload.click();
+  document.body.removeChild(fileDownload);
+}
+
+function editarNotaActual() {
+  if (!notaActualDetalle) return;
+  notaVinculoId = null;
+  mostrarTab('form');
+  $('form-titulo').textContent = 'Modificar Nota ' + notaActualDetalle.numero_correlativo;
+  $('form-vinculo-msg').textContent = '';
+  $('form-vinculo-tipo').classList.add('hidden');
+  $('f-tipo').value = notaActualDetalle.tipo;
+  $('f-emision').value = notaActualDetalle.fecha_emision;
+  $('f-recepcion').value = notaActualDetalle.fecha_recepcion || '';
+  $('f-remitente').value = notaActualDetalle.remitente;
+  $('f-destinatario').value = notaActualDetalle.destinatario;
+  $('f-asunto').value = notaActualDetalle.asunto;
+  $('f-cuerpo').value = notaActualDetalle.cuerpo_nota || '';
+  $('f-expediente').value = notaActualDetalle.numero_expediente || '';
+  $('f-estado').value = notaActualDetalle.estado;
+  cambiarModoCarga('linea');
+
+  const form = $('form-nota');
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = $('btn-guardar');
+    btn.disabled = true; btn.textContent = 'Actualizando...';
+    const payload = {
+      tipo: $('f-tipo').value,
+      fecha_emision: $('f-emision').value,
+      fecha_recepcion: $('f-tipo').value === 'recibida' && $('f-recepcion').value ? $('f-recepcion').value : null,
+      remitente: $('f-remitente').value.trim(),
+      destinatario: $('f-destinatario').value.trim(),
+      asunto: $('f-asunto').value.trim(),
+      cuerpo_nota: $('f-cuerpo').value.trim(),
+      numero_expediente: $('f-expediente').value.trim() || null,
+      estado: $('f-estado').value,
+    };
+    const { error } = await sb.from('notas').update(payload).eq('id', notaActualDetalle.id);
+    if (error) {
+      $('form-error').textContent = error.message;
+      btn.disabled = false; btn.textContent = 'Guardar Nota';
+    } else {
+      $('form-success').textContent = 'Nota actualizada con éxito.';
+      setTimeout(() => { form.onsubmit = guardarNota; abrirDetalle(notaActualDetalle.id); }, 1000);
+    }
+  };
+}
+
+function enviarPorMail() {
+  if (!notaActualDetalle) return;
+  const asunto = encodeURIComponent(`Nota ${notaActualDetalle.numero_correlativo}: ${notaActualDetalle.asunto}`);
+  const cuerpo = encodeURIComponent(`Estimado/a:\n\nAdjunto los detalles de la nota oficial.\n\nN°: ${notaActualDetalle.numero_correlativo}\nFecha: ${fmtFecha(notaActualDetalle.fecha_emision)}\nRemitente: ${notaActualDetalle.remitente}\nDestinatario: ${notaActualDetalle.destinatario}\nAsunto: ${notaActualDetalle.asunto}\n\nSaludos cordiales,\nColegio de Ingenieros Distrito 2`);
+  window.location.href = `mailto:?subject=${asunto}&body=${cuerpo}`;
+}
+
+function abrirFormulario(esRespuesta = false) {
+  mostrarTab('form');
+  $('form-titulo').textContent = esRespuesta ? 'Registrar Respuesta' : 'Registrar Nueva Nota';
+  $('form-vinculo-msg').textContent = esRespuesta ? 'Al guardar, se vinculará automáticamente con la nota origen.' : '';
+  $('form-vinculo-tipo').classList.toggle('hidden', !esRespuesta);
+  $('form-nota').reset();
+  $('form-nota').onsubmit = guardarNota;
+  $('f-emision').value = new Date().toISOString().split('T')[0];
+  $('form-error').textContent = '';
+  $('form-success').textContent = '';
+  cambiarModoCarga('linea');
+  if (!esRespuesta) notaVinculoId = null;
+}
+
+async function extraerTextoDeArchivo(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    const ext = file.name.split('.').pop().toLowerCase();
+    if (ext === 'txt') {
+      reader.onload = (e) => resolve(e.target.result);
+      reader.onerror = () => reject('Error leyendo TXT');
+      reader.readAsText(file);
+    } else if (ext === 'docx') {
+      reader.onload = async (e) => {
+        try {
+          const result = await mammoth.extractRawText({ arrayBuffer: e.target.result });
+          resolve(result.value);
+        } catch (err) { reject('Error procesando DOCX: ' + err.message); }
+      };
+      reader.onerror = () => reject('Error leyendo DOCX');
+      reader.readAsArrayBuffer(file);
+    } else {
+      reject('Formato no soportado. Usá .txt o .docx');
+    }
+  });
+}
+
+async function guardarNota(e) {
+  e.preventDefault();
+  const btn = $('btn-guardar');
+  btn.disabled = true; btn.textContent = 'Guardando...';
+  $('form-error').textContent = ''; $('form-success').textContent = '';
+
+  let cuerpoFinal = '';
+  if (modoCarga === 'linea') {
+    cuerpoFinal = $('f-cuerpo').value.trim();
+  } else {
+    const fileInput = $('f-archivo');
+    if (!fileInput.files.length) {
+      $('form-error').textContent = 'Seleccioná un archivo.';
+      btn.disabled = false; btn.textContent = 'Guardar Nota';
+      return;
+    }
+    try { cuerpoFinal = await extraerTextoDeArchivo(fileInput.files[0]); }
+    catch (err) {
+      $('form-error').textContent = err;
+      btn.disabled = false; btn.textContent = 'Guardar Nota';
+      return;
+    }
+  }
+
+  const payload = {
+    tipo: $('f-tipo').value,
+    fecha_emision: $('f-emision').value,
+    fecha_recepcion: $('f-tipo').value === 'recibida' && $('f-recepcion').value ? $('f-recepcion').value : null,
+    remitente: $('f-remitente').value.trim(),
+    destinatario: $('f-destinatario').value.trim(),
+    asunto: $('f-asunto').value.trim(),
+    cuerpo_nota: cuerpoFinal,
+    numero_expediente: $('f-expediente').value.trim() || null,
+    estado: $('f-estado').value,
+    responsable_id: usuarioActual?.id || null,
+  };
+
+  const { data, error } = await sb.from('notas').insert(payload).select().single();
+  if (error) {
+    $('form-error').textContent = error.message;
+    btn.disabled = false; btn.textContent = 'Guardar Nota';
+    return;
+  }
+
+  const adjuntosInput = $('f-adjuntos');
+  if (adjuntosInput.files.length) {
+    btn.textContent = 'Subiendo adjuntos...';
+    for (const file of adjuntosInput.files) {
+      try { await subirArchivoAStorage(file, data.id); }
+      catch (err) { console.error('Error subiendo', file.name, err); }
+    }
+  }
+
+  if (notaVinculoId) {
+    const tipoRel = $('f-link-tipo').value || 'respuesta';
+    await sb.from('vinculos_notas').insert({
+      nota_origen_id: data.id,
+      nota_relacionada_id: notaVinculoId,
+      tipo_relacion: tipoRel
+    });
+    if (tipoRel === 'respuesta') {
+      await sb.from('notas').update({ estado: 'respondida' }).eq('id', notaVinculoId);
+    }
+  }
+
+  $('form-success').textContent = `Nota ${data.numero_correlativo} guardada.`;
+  btn.disabled = false; btn.textContent = 'Guardar Nota';
+  notaVinculoId = null;
+  setTimeout(() => mostrarTab('lista'), 1500);
+}
+
+// ============ IMPORTAR: EXCEL ============
+function cambiarModoImport(modo) {
+  const tabs = document.querySelectorAll('#import-tabs .form-tab');
+  tabs.forEach(t => t.classList.remove('active'));
+  if (modo === 'excel') {
+    tabs[0].classList.add('active');
+    $('import-modo-excel').classList.remove('hidden');
+    $('import-modo-csv').classList.add('hidden');
+  } else {
+    tabs[1].classList.add('active');
+    $('import-modo-excel').classList.add('hidden');
+    $('import-modo-csv').classList.remove('hidden');
+  }
+}
+
+async function leerExcelSubido(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const preview = $('import-excel-preview');
+  preview.innerHTML = '<p class="muted" style="margin-top:12px;">Leyendo archivo...</p>';
+
+  try {
+    const data = await file.arrayBuffer();
+    const workbook = XLSX.read(data, { type: 'array' });
+    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+    let rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '', raw: false });
+
+    rows = rows.filter(r => r.some(c => String(c).trim() !== ''));
+
+    if (rows.length < 2) {
+      preview.innerHTML = '<p class="error" style="margin-top:12px;">El archivo no tiene datos suficientes (mínimo: 1 fila de encabezados + 1 fila de datos).</p>';
+      return;
+    }
+
+    renderMapeoExcel(rows);
+  } catch (err) {
+    preview.innerHTML = `<p class="error" style="margin-top:12px;">Error leyendo el archivo: ${esc(err.message || err)}</p>`;
+  }
+}
+
+function renderMapeoExcel(rows) {
+  importRows = rows;
+  importHeaders = rows[0];
+
+  const systemFields = [
+    { key: 'tipo', label: 'Tipo (recibida/enviada/interna)', required: false, hints: ['tipo', 'tipo de nota', 'clase'] },
+    { key: 'fecha_emision', label: 'Fecha de emisión', required: true, hints: ['fecha', 'emision', 'fecha de emision', 'date', 'fecha emision'] },
+    { key: 'remitente', label: 'Remitente', required: false, hints: ['remitente', 'de', 'origen', 'expedido por', 'emisor'] },
+    { key: 'destinatario', label: 'Destinatario', required: false, hints: ['destinatario', 'para', 'dirigido a', 'receptor'] },
+    { key: 'asunto', label: 'Asunto / Referencia', required: false, hints: ['asunto', 'referencia', 'ref', 'subject', 'motivo'] },
+    { key: 'estado', label: 'Estado', required: false, hints: ['estado', 'status', 'situacion'] },
+    { key: 'numero_correlativo', label: 'N° original (del sistema viejo)', required: true, hints: ['numero', 'num', 'nro', 'codigo', 'cod', 'n°'] },
+    { key: 'numero_expediente', label: 'N° Expediente', required: false, hints: ['expediente', 'exp', 'legajo', 'carpeta'] },
+    { key: 'cuerpo_nota', label: 'Cuerpo / Texto de la nota', required: false, hints: ['cuerpo', 'texto', 'contenido', 'detalle', 'descripcion'] }
+  ];
+
+  const sugerencias = {};
+  systemFields.forEach(f => {
+    for (let i = 0; i < importHeaders.length; i++) {
+      const h = String(importHeaders[i]).toLowerCase().trim();
+      if (f.hints.some(hint => h.includes(hint))) {
+        sugerencias[f.key] = i;
+        break;
+      }
+    }
+  });
+
+  let html = `
+    <p class="success" style="margin-top:16px;">✓ Archivo leído: ${rows.length - 1} fila(s) de datos detectada(s).</p>
+    <h3 style="margin-top:20px; font-size:16px;">Mapeo de columnas</h3>
+    <p class="muted" style="margin-bottom:12px;">Indicá qué columna del Excel corresponde a cada campo. Si no asignás algo, el sistema usará valores por defecto.</p>
+    <div class="map-grid">
+  `;
+
+  systemFields.forEach(f => {
+    html += `
+      <div>
+        <label style="margin-top:0;">${f.label}${f.required ? ' *' : ''}</label>
+        <select id="map-${f.key}">
+          <option value="">— No asignar —</option>
+          ${importHeaders.map((h, i) =>
+            `<option value="${i}" ${sugerencias[f.key] === i ? 'selected' : ''}>Col ${String.fromCharCode(65 + i)}: ${esc(h)}</option>`
+          ).join('')}
+        </select>
+      </div>
+    `;
+  });
+  html += `</div>`;
+
+  html += `
+    <h3 style="margin-top:24px; font-size:16px;">Vista previa (primeras 5 filas)</h3>
+    <div style="overflow-x:auto; margin-top:8px;">
+      <table>
+        <thead><tr>${importHeaders.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>
+        <tbody>
+          ${rows.slice(1, 6).map(row =>
+            `<tr>${importHeaders.map((_, i) => `<td>${esc(row[i] ?? '')}</td>`).join('')}</tr>`
+          ).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+
+  html += `
+    <button type="button" class="primary" style="margin-top:16px;" onclick="importarExcelMapeado()" id="btn-importar-excel">
+      Importar ${rows.length - 1} nota(s)
+    </button>
+    <p class="error" id="import-excel-error"></p>
+    <p class="success" id="import-excel-success"></p>
+  `;
+
+  $('import-excel-preview').innerHTML = html;
+}
+
+async function importarExcelMapeado() {
+  const errCont = $('import-excel-error');
+  const okCont = $('import-excel-success');
+  const btn = $('btn-importar-excel');
+  errCont.textContent = '';
+  okCont.textContent = '';
+
+  const campos = ['tipo','fecha_emision','remitente','destinatario','asunto','estado','numero_correlativo','numero_expediente','cuerpo_nota'];
+  const mapa = {};
+
+  const obligatorios = ['fecha_emision', 'numero_correlativo'];
+
+  for (const c of campos) {
+    const sel = $('map-' + c);
+    if (sel && sel.value !== '') {
+      mapa[c] = parseInt(sel.value, 10);
+    } else if (obligatorios.includes(c) && (!sel || sel.value === '')) {
+      errCont.textContent = `Falta asignar la columna obligatoria: ${c}`;
+      return;
+    }
+  }
+
+  const dataRows = importRows.slice(1);
+  btn.disabled = true;
+  btn.textContent = 'Importando...';
+
+  let exitos = 0, errores = 0;
+
+  for (let i = 0; i < dataRows.length; i++) {
+    const row = dataRows[i];
+    const getVal = (key) => mapa[key] !== undefined ? String(row[mapa[key]] ?? '').trim() : '';
+
+    let tipo = getVal('tipo').toLowerCase();
+    if (!['recibida','enviada','interna'].includes(tipo)) {
+      if (tipo.includes('entrada') || tipo.includes('recib')) tipo = 'recibida';
+      else if (tipo.includes('salida') || tipo.includes('env')) tipo = 'enviada';
+      else if (tipo.includes('intern')) tipo = 'interna';
+      else tipo = 'recibida';
+    }
+
+    let fechaStr = getVal('fecha_emision');
+    let fechaISO = null;
+    if (fechaStr) {
+      const dmy = fechaStr.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+      const iso = fechaStr.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+      if (dmy) {
+        const d = dmy[1].padStart(2,'0');
+        const m = dmy[2].padStart(2,'0');
+        let y = dmy[3];
+        if (y.length === 2) y = '20' + y;
+        fechaISO = `${y}-${m}-${d}`;
+      } else if (iso) {
+        fechaISO = `${iso[1]}-${iso[2].padStart(2,'0')}-${iso[3].padStart(2,'0')}`;
+      } else {
+        const parsed = new Date(fechaStr);
+        if (!isNaN(parsed)) fechaISO = parsed.toISOString().split('T')[0];
+      }
+    }
+    if (!fechaISO) fechaISO = new Date().toISOString().split('T')[0];
+
+    let numOriginal = getVal('numero_correlativo');
+    let numFinal = null;
+    let esImportada = true;
+    if (numOriginal) {
+      if (/^[ESIA]-/i.test(numOriginal)) {
+        numFinal = numOriginal.toUpperCase();
+      } else {
+        const anio = fechaISO.split('-')[0];
+        const numLimpio = numOriginal.replace(/^[A-Za-z\-\s#°\.]+/, '').replace(/^0+/, '').trim();
+        numFinal = `A-${anio}-${numLimpio.padStart(4, '0')}`;
+      }
+    }
+
+    let estado = getVal('estado').toLowerCase() || 'archivada';
+    if (!['pendiente','en_tramite','respondida','finalizada','archivada'].includes(estado)) {
+      if (estado.includes('pend')) estado = 'pendiente';
+      else if (estado.includes('tramit') || estado.includes('proceso')) estado = 'en_tramite';
+      else if (estado.includes('respond')) estado = 'respondida';
+      else if (estado.includes('final') || estado.includes('complet')) estado = 'finalizada';
+      else estado = 'archivada';
+    }
+
+    const payload = {
+      tipo,
+      fecha_emision: fechaISO,
+      remitente: getVal('remitente') || 'Sin remitente',
+      destinatario: getVal('destinatario') || 'S/D (Importado)',
+      asunto: getVal('asunto') || 'Sin asunto',
+      estado,
+      numero_correlativo: numFinal,
+      numero_expediente: getVal('numero_expediente') || null,
+      cuerpo_nota: getVal('cuerpo_nota') || null,
+      es_importada: esImportada,
+      responsable_id: usuarioActual?.id || null
+    };
+
+    const { error } = await sb.from('notas').insert(payload);
+    if (error) {
+      console.error('Error fila', i + 2, error, payload);
+      errores++;
+    } else {
+      exitos++;
+    }
+  }
+
+  btn.disabled = false;
+  btn.textContent = `Importar ${dataRows.length} nota(s)`;
+
+  if (exitos > 0) {
+    okCont.textContent = `✓ ${exitos} nota(s) importada(s) correctamente.`;
+  }
+  if (errores > 0) {
+    errCont.textContent = `⚠ ${errores} fila(s) con errores (ver consola F12 para detalle).`;
+  }
+  if (exitos > 0) {
+    setTimeout(() => {
+      $('import-excel-file').value = '';
+      $('import-excel-preview').innerHTML = '';
+      mostrarTab('lista');
+    }, 2000);
+  }
+}
+
+// ============ IMPORTAR: CSV ============
+async function procesarImportacionCSV() {
+  const texto = $('import-textarea').value.trim();
+  const btn = $('btn-importar');
+  const errCont = $('import-error');
+  const okCont = $('import-success');
+  errCont.textContent = '';
+  okCont.textContent = '';
+
+  if (!texto) { errCont.textContent = 'Pegá los datos CSV.'; return; }
+  const lineas = texto.split('\n').filter(l => l.trim().length > 0);
+  if (!lineas.length) { errCont.textContent = 'No hay datos.'; return; }
+
+  btn.disabled = true; btn.textContent = 'Importando...';
+
+  let exitos = 0, errores = 0;
+
+  for (let i = 0; i < lineas.length; i++) {
+    const columnas = lineas[i].match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g) || lineas[i].split(',');
+    const limpio = columnas.map(c => c.replace(/^"|"$/g, '').trim());
+    if (limpio.length < 5) { errores++; continue; }
+
+    let numFinal = limpio[6] || null;
+    let esImportada = false;
+    if (numFinal && !/^[ESIA]-/i.test(numFinal)) {
+      const anio = limpio[1] ? new Date(limpio[1]).getFullYear() : new Date().getFullYear();
+      const numClean = numFinal.replace(/^[A-Za-z\-\s]+/, '').trim();
+      numFinal = `A-${anio}-${numClean.replace(/^0+/, '').padStart(4, '0')}`;
+      esImportada = true;
+    } else if (!numFinal) {
+      esImportada = true;
+    }
+
+    const payload = {
+      tipo: limpio[0] || 'recibida',
+      fecha_emision: limpio[1] || new Date().toISOString().split('T')[0],
+      remitente: limpio[2] || 'Sin remitente',
+      destinatario: limpio[3] || 'S/D (Importado)',
+      asunto: limpio[4] || 'Sin asunto',
+      estado: limpio[5] || 'archivada',
+      numero_correlativo: numFinal,
+      numero_expediente: limpio[7] || null,
+      cuerpo_nota: limpio[8] || null,
+      es_importada: esImportada,
+      responsable_id: usuarioActual?.id || null
+    };
+
+    const { error } = await sb.from('notas').insert(payload);
+    if (error) { console.error('Error línea', i+1, error); errores++; }
+    else { exitos++; }
+  }
+
+  btn.disabled = false; btn.textContent = 'Procesar e Importar';
+  if (exitos > 0) {
+    okCont.textContent = `✓ ${exitos} notas importadas.`;
+    $('import-textarea').value = '';
+  }
+  if (errores > 0) errCont.textContent = `⚠ ${errores} líneas con errores (ver consola).`;
+}
+
+// ============ BUSCAR ============
+async function buscar(e) {
+  if (e) e.preventDefault();
+  const cont = $('buscar-resultados');
+  cont.innerHTML = '<div class="card muted">Buscando...</div>';
+  if (!sb) { cont.innerHTML = '<div class="card error">Sin conexión con la base de datos.</div>'; return; }
+
+  let q = sb.from('notas').select('*');
+  const rawTexto = $('b-texto').value.trim();
+  const cleanTexto = rawTexto.replace(/[,()]/g, ' ');
+
+  if (cleanTexto) {
+    q = q.or(`numero_correlativo.ilike.%${cleanTexto}%,asunto.ilike.%${cleanTexto}%,remitente.ilike.%${cleanTexto}%,destinatario.ilike.%${cleanTexto}%,cuerpo_nota.ilike.%${cleanTexto}%,numero_expediente.ilike.%${cleanTexto}%`);
+  }
+  if ($('b-estado').value) q = q.eq('estado', $('b-estado').value);
+  if ($('b-tipo').value) q = q.eq('tipo', $('b-tipo').value);
+  if ($('b-desde').value) q = q.gte('fecha_emision', $('b-desde').value);
+  if ($('b-hasta').value) q = q.lte('fecha_emision', $('b-hasta').value);
+
+  const { data, error } = await q.order('fecha_emision', { ascending: false }).limit(200);
+
+  if (error) {
+    console.error('Error buscando:', error);
+    cont.innerHTML = `<div class="card error">Error buscando: ${esc(error.message)}</div>`;
+    return;
+  }
+  if (!data || !data.length) {
+    cont.innerHTML = '<div class="card muted">No se encontraron notas con los criterios ingresados.</div>';
+    return;
+  }
+
+  cont.innerHTML = `<p class="success" style="margin-bottom:12px;">Se encontraron ${data.length} resultado(s).</p>` +
+    data.map(n => {
+      const tipoLabel = n.tipo === 'recibida' ? 'ENTRADA' : n.tipo === 'enviada' ? 'SALIDA' : 'INTERNA';
+      return `
+      <div class="card nota ${n.estado}" onclick="abrirDetalle('${n.id}')">
+        <div class="num">
+          ${esc(n.numero_correlativo)} ${chip(n.estado)}
+          ${n.es_importada ? '<span class="chip importada">Importada</span>' : ''}
+        </div>
+        <div class="asunto">${esc(n.asunto)}</div>
+        <div class="meta">${tipoLabel} · ${esc(n.remitente)} → ${esc(n.destinatario)} · ${fmtFecha(n.fecha_emision)}</div>
+      </div>`;
+    }).join('');
+}
+
+// ============ REPORTES ============
+async function generarReporte(e) {
+  if (e) e.preventDefault();
+  const cont = $('reporte-resultados');
+  cont.innerHTML = '<div class="card muted">Generando reporte...</div>';
+  if (!sb) { cont.innerHTML = '<div class="card error">Sin conexión con la base de datos.</div>'; return; }
+
+  let q = sb.from('notas').select('*');
+  if ($('r-tipo').value) q = q.eq('tipo', $('r-tipo').value);
+  if ($('r-estado').value) q = q.eq('estado', $('r-estado').value);
+  if ($('r-desde').value) q = q.gte('fecha_emision', $('r-desde').value);
+  if ($('r-hasta').value) q = q.lte('fecha_emision', $('r-hasta').value);
+
+  const { data, error } = await q.order('fecha_emision', { ascending: false }).limit(1000);
+  if (error) { cont.innerHTML = `<div class="card error">${esc(error.message)}</div>`; return; }
+  reporteActual = data || [];
+  const tipoLabel = $('r-tipo').value === 'recibida' ? 'Notas Recibidas (Entradas)' : $('r-tipo').value === 'enviada' ? 'Notas Enviadas (Salidas)' : $('r-tipo').value === 'interna' ? 'Notas Internas' : 'Todas las notas';
+  renderTablaReporte(`Reporte de ${tipoLabel} (${reporteActual.length} registro/s)`, reporteActual);
+}
+
+async function generarReporteRapido(tipo) {
+  $('r-tipo').value = tipo;
+  await generarReporte(null);
+}
+
+async function generarReporteVencidos() {
+  const cont = $('reporte-resultados');
+  cont.innerHTML = '<div class="card muted">Generando reporte de vencidos...</div>';
+
+  const hoy = new Date();
+  const limite = new Date(hoy.getTime() - 30*24*60*60*1000);
+
+  const { data, error } = await sb.from('notas')
+    .select('*')
+    .in('estado', ['pendiente', 'en_tramite'])
+    .lte('fecha_emision', limite.toISOString().split('T')[0])
+    .order('fecha_emision', { ascending: true });
+
+  if (error) { cont.innerHTML = `<div class="card error">${esc(error.message)}</div>`; return; }
+  reporteActual = data || [];
+  renderTablaReporte(`Pendientes vencidos (+30 días): ${reporteActual.length}`, reporteActual, true);
+}
+
+function renderTablaReporte(titulo, data, mostrarDias = false) {
+  const cont = $('reporte-resultados');
+  if (!data.length) { cont.innerHTML = '<div class="card muted">No hay datos para los filtros.</div>'; return; }
+
+  const hoy = new Date();
+  const calcDias = iso => Math.floor((hoy - new Date(iso + 'T00:00:00')) / (24*60*60*1000));
+
+  cont.innerHTML = `<div class="card" id="reporte-card">
+    <h2 style="margin-bottom:12px;">${esc(titulo)}</h2>
+    <div style="overflow-x:auto;">
+      <table id="reporte-tabla">
+        <thead>
+          <tr>
+            <th>N°</th><th>Tipo</th><th>Fecha</th><th>Remitente</th><th>Destinatario</th><th>Asunto</th><th>Estado</th>
+            ${mostrarDias ? '<th>Días</th>' : ''}
+          </tr>
+        </thead>
+        <tbody>
+          ${data.map(n => `<tr>
+            <td><b>${esc(n.numero_correlativo)}</b></td>
+            <td>${esc(n.tipo)}</td>
+            <td>${fmtFecha(n.fecha_emision)}</td>
+            <td>${esc(n.remitente)}</td>
+            <td>${esc(n.destinatario)}</td>
+            <td>${esc(n.asunto)}</td>
+            <td>${chip(n.estado)}</td>
+            ${mostrarDias ? `<td><span class="chip vencido">${calcDias(n.fecha_emision)}d</span></td>` : ''}
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+  </div>`;
+}
+
+function exportarCSV() {
+  if (!reporteActual.length) return alert('Primero generá un reporte.');
+  const headers = ['numero_correlativo','tipo','fecha_emision','remitente','destinatario','asunto','estado'];
+  const rows = reporteActual.map(n => headers.map(h => `"${(n[h] ?? '').toString().replace(/"/g, '""')}"`).join(','));
+  const csv = [headers.join(','), ...rows].join('\n');
+  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `reporte_notas_${Date.now()}.csv`;
+  a.click();
+}
+
+function exportarReportePDF() {
+  if (!reporteActual.length) return alert('Primero generá un reporte.');
+  const el = $('reporte-card');
+  if (!el) return;
+  html2pdf().set({
+    margin: 0.3, filename: `reporte_notas_${Date.now()}.pdf`,
+    image: { type: 'jpeg', quality: 0.95 },
+    html2canvas: { scale: 2 },
+    jsPDF: { unit: 'in', format: 'a4', orientation: 'landscape' }
+  }).from(el).save();
+}
+
+async function descargarRespaldoJSONCompleto() {
+  if (!sb) return alert('Sin conexión con la base de datos.');
+  alert('Generando respaldo completo de la base de datos... Aguarde unos segundos.');
+  try {
+    const { data: notas, error: e1 } = await sb.from('notas').select('*').limit(50000);
+    if (e1) throw e1;
+    const { data: vinc, error: e2 } = await sb.from('vinculos_notas').select('*').limit(50000);
+    if (e2) throw e2;
+
+    const backupObj = {
+      fecha_respaldo: new Date().toISOString(),
+      total_notas: notas.length,
+      total_vinculos: (vinc || []).length,
+      notas,
+      vinculos: vinc || []
+    };
+
+    const jsonStr = JSON.stringify(backupObj, null, 2);
+    const blob = new Blob([jsonStr], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `respaldo_completo_cipba_d2_${new Date().toISOString().split('T')[0]}.json`;
+    a.click();
+  } catch (err) {
+    alert('Error generando respaldo: ' + (err.message || String(err)));
+  }
+}
+
+function abrirModalCloudflareBackup() {
+  abrirModal(`
+    <h3>☁️ Respaldo Semanal Automático en Cloudflare</h3>
+    <p class="muted" style="margin-bottom:12px;">Podés usar la función <b>Cron Triggers</b> de tu cuenta de Cloudflare Workers para guardar copias semanales automáticas de la base de datos.</p>
+
+    <label>Configuración Wrangler (` + esc('wrangler.toml') + `)</label>
+    <textarea readonly style="font-family:monospace; font-size:11px; min-height:90px; background:#f5f5f5;">
+name = "cipba-backup-worker"
+main = "worker.js"
+compatibility_date = "2024-01-01"
+
+[triggers]
+crons = ["0 0 * * 0"] # Se ejecuta automáticamente todos los domingos a las 00:00 UTC
+</textarea>
+
+    <label>Código del Worker (` + esc('worker.js') + `)</label>
+    <textarea readonly style="font-family:monospace; font-size:11px; min-height:140px; background:#f5f5f5;">
+export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(createWeeklyBackup(env));
+  }
+};
+
+async function createWeeklyBackup(env) {
+  const url = "https://gfhxawxufxxxatqvzutu.supabase.co/rest/v1/notas?select=*";
+  const key = "sb_publishable_306ZbXfgGO7P0YSww7mbuw_GHSilt4-";
+  const res = await fetch(url, { headers: { "apikey": key, "Authorization": "Bearer " + key } });
+  const data = await res.json();
+  const filename = "backup_" + new Date().toISOString().split("T")[0] + ".json";
+  if (env.BACKUP_R2) {
+    await env.BACKUP_R2.put(filename, JSON.stringify(data));
+  }
+}
+</textarea>
+    <div style="margin-top:16px;">
+      <button class="primary" onclick="cerrarModal()">Cerrar</button>
+    </div>
+  `);
+}
+
+// ============ USUARIOS ============
+async function cargarUsuarios() {
+  const cont = $('usuarios-lista');
+  cont.innerHTML = '<div class="muted">Cargando usuarios...</div>';
+  if (!sb) { cont.innerHTML = '<div class="error">Sin conexión con la base de datos.</div>'; return; }
+  const { data, error } = await sb.from('usuarios').select('*').order('nombre');
+  if (error) { cont.innerHTML = `<div class="error">${esc(error.message)}</div>`; return; }
+
+  const esAdmin = usuarioActual?.rol === 'admin';
+  cont.innerHTML = data.map(u => {
+    const estadoBadge = u.activo === false ? '<span style="color:#cf2e2e; font-weight:bold; font-size:11px; margin-left:6px;">⛔ Inactivo</span>' : '<span style="color:var(--cipba-verde-principal); font-weight:bold; font-size:11px; margin-left:6px;">✅ Activo</span>';
+
+    return `
+    <div class="item" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:12px 0;">
+      <div>
+        <b>${esc(u.nombre)}</b> ${estadoBadge}<br>
+        <span class="muted">${esc(u.email)}</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px;">
+        ${chip(u.rol)}
+        ${esAdmin ? `<button class="secondary" style="padding:4px 10px; font-size:11px;" onclick="abrirModalEditarUsuario('${u.id}', '${esc(u.nombre)}', '${esc(u.email)}', '${u.rol}', ${u.activo !== false})">✏️ Editar</button>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function abrirModalCrearUsuario() {
+  abrirModal(`
+    <h3>➕ Registrar Nuevo Usuario</h3>
+    <form id="form-crear-usuario" style="margin-top:12px;">
+      <label>Nombre Completo</label>
+      <input type="text" id="m-user-nombre" required placeholder="Ej: Juan Pérez">
+
+      <label>Correo Electrónico</label>
+      <input type="email" id="m-user-email" required placeholder="usuario@colegio.org">
+
+      <label>Contraseña Inicial</label>
+      <input type="password" id="m-user-pass" required placeholder="Mínimo 6 caracteres">
+
+      <label>Nivel de Permiso / Rol</label>
+      <select id="m-user-rol">
+        <option value="consulta">👁️ Consulta / Solo Lectura</option>
+        <option value="tecnica">✍️ Técnica / Carga y Edición</option>
+        <option value="comunicacion">✍️ Comunicación / Carga y Edición</option>
+        <option value="presidencia">👁️ Presidencia / Consulta</option>
+        <option value="admin">👑 Administrador (Acceso Total)</option>
+      </select>
+
+      <p class="error" id="m-user-error"></p>
+      <p class="success" id="m-user-ok"></p>
+
+      <div style="display:flex; gap:8px; margin-top:16px;">
+        <button type="button" class="secondary" style="flex:1;" onclick="cerrarModal()">Cancelar</button>
+        <button type="submit" class="primary" style="flex:1; margin-top:0;" id="m-btn-crear">Guardar Usuario</button>
+      </div>
+    </form>
+  `);
+
+  $('form-crear-usuario').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = $('m-btn-crear');
+    const errCont = $('m-user-error');
+    const okCont = $('m-user-ok');
+    errCont.textContent = ''; okCont.textContent = '';
+
+    const nombre = $('m-user-nombre').value.trim();
+    const email = $('m-user-email').value.trim();
+    const pass = $('m-user-pass').value;
+    const rol = $('m-user-rol').value;
+
+    if (!nombre || !email || !pass) { errCont.textContent = 'Complete todos los campos.'; return; }
+    if (pass.length < 6) { errCont.textContent = 'La contraseña debe tener al menos 6 caracteres.'; return; }
+
+    btn.disabled = true; btn.textContent = 'Creando...';
+
+    try {
+      const { data: authData, error: authErr } = await sb.auth.signUp({
+        email, password: pass,
+        options: { data: { nombre, rol } }
+      });
+
+      if (authErr) throw authErr;
+
+      const newUserId = authData.user?.id;
+
+      if (newUserId) {
+        const { error: dbErr } = await sb.from('usuarios').upsert({
+          id: newUserId,
+          email,
+          nombre,
+          rol,
+          activo: true
+        });
+        if (dbErr) console.warn('Aviso insertando perfil:', dbErr.message);
+      }
+
+      okCont.textContent = `✓ Usuario ${nombre} creado exitosamente.`;
+      setTimeout(() => {
+        cerrarModal();
+        cargarUsuarios();
+      }, 1500);
+
+    } catch (err) {
+      errCont.textContent = 'Error: ' + (err.message || String(err));
+      btn.disabled = false; btn.textContent = 'Guardar Usuario';
+    }
+  };
+}
+
+function abrirModalEditarUsuario(id, nombre, email, rolActual, activoActual) {
+  abrirModal(`
+    <h3>✏️ Editar Usuario</h3>
+    <p class="muted" style="margin-bottom:12px;">${esc(email)}</p>
+    <form id="form-editar-usuario">
+      <label>Nombre Completo</label>
+      <input type="text" id="e-user-nombre" value="${esc(nombre)}" required>
+
+      <label>Nivel de Permiso / Rol</label>
+      <select id="e-user-rol">
+        <option value="consulta" ${rolActual === 'consulta' ? 'selected' : ''}>👁️ Consulta / Solo Lectura</option>
+        <option value="tecnica" ${rolActual === 'tecnica' ? 'selected' : ''}>✍️ Técnica / Carga y Edición</option>
+        <option value="comunicacion" ${rolActual === 'comunicacion' ? 'selected' : ''}>✍️ Comunicación / Carga y Edición</option>
+        <option value="presidencia" ${rolActual === 'presidencia' ? 'selected' : ''}>👁️ Presidencia / Consulta</option>
+        <option value="admin" ${rolActual === 'admin' ? 'selected' : ''}>👑 Administrador (Acceso Total)</option>
+      </select>
+
+      <label>Estado de Cuenta</label>
+      <select id="e-user-activo">
+        <option value="true" ${activoActual !== false ? 'selected' : ''}>✅ Activo (Puede ingresar)</option>
+        <option value="false" ${activoActual === false ? 'selected' : ''}>⛔ Inactivo (Acceso bloqueado)</option>
+      </select>
+
+      <p class="error" id="e-user-error"></p>
+      <p class="success" id="e-user-ok"></p>
+
+      <div style="display:flex; gap:8px; margin-top:16px;">
+        <button type="button" class="secondary" style="flex:1;" onclick="cerrarModal()">Cancelar</button>
+        <button type="submit" class="primary" style="flex:1; margin-top:0;" id="e-btn-guardar">Actualizar</button>
+      </div>
+    </form>
+  `);
+
+  $('form-editar-usuario').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = $('e-btn-guardar');
+    const errCont = $('e-user-error');
+    const okCont = $('e-user-ok');
+    errCont.textContent = ''; okCont.textContent = '';
+
+    btn.disabled = true; btn.textContent = 'Guardando...';
+
+    const nuevoNombre = $('e-user-nombre').value.trim();
+    const nuevoRol = $('e-user-rol').value;
+    const nuevoActivo = $('e-user-activo').value === 'true';
+
+    const { error } = await sb.from('usuarios').update({
+      nombre: nuevoNombre,
+      rol: nuevoRol,
+      activo: nuevoActivo
+    }).eq('id', id);
+
+    if (error) {
+      errCont.textContent = error.message;
+      btn.disabled = false; btn.textContent = 'Actualizar';
+    } else {
+      okCont.textContent = '✓ Usuario actualizado correctamente.';
+      setTimeout(() => {
+        cerrarModal();
+        cargarUsuarios();
+      }, 1200);
+    }
+  };
+}
+
+// ============ EVENTOS ============
+$('form-login').addEventListener('submit', async e => {
+  e.preventDefault();
+  const email = $('login-email').value.trim();
+  const pass = $('login-pass').value;
+  if (!email || !pass) { $('login-error').textContent = 'Complete correo y contraseña.'; return; }
+  if (!sb) { $('login-error').textContent = 'Error: No se pudo conectar con Supabase. Verifique su conexión a Internet.'; return; }
+  $('btn-login').disabled = true; $('btn-login').textContent = 'Ingresando...';
+  $('login-error').textContent = '';
+  try {
+    const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
+    if (error) {
+      $('login-error').textContent = 'Error: ' + error.message;
+    } else {
+      usuarioActual = await cargarUsuario();
+      render();
+    }
+  } catch (err) {
+    $('login-error').textContent = 'Error de conexión: ' + (err.message || String(err));
+  } finally {
+    $('btn-login').disabled = false; $('btn-login').textContent = 'Iniciar sesión';
+  }
+});
+
+$('btn-logout').addEventListener('click', () => sb.auth.signOut());
+$('btn-nueva').addEventListener('click', () => abrirFormulario(false));
+$('form-buscar').addEventListener('submit', buscar);
+$('form-reporte').addEventListener('submit', generarReporte);
+$('btn-exp-csv').addEventListener('click', exportarCSV);
+$('btn-nav-lista').addEventListener('click', () => mostrarTab('lista'));
+$('btn-nav-buscar').addEventListener('click', () => mostrarTab('buscar'));
+$('btn-nav-reportes').addEventListener('click', () => mostrarTab('reportes'));
+$('btn-nav-usuarios').addEventListener('click', () => mostrarTab('usuarios'));
+$('btn-nav-importar').addEventListener('click', () => mostrarTab('importar'));
+$('btn-nav-ayuda').addEventListener('click', () => mostrarTab('ayuda'));
+
+// ============ BOOT ============
+(async () => {
+  usuarioActual = await cargarUsuario();
+  render();
+})();
+</script>
+</body>
+</html>
