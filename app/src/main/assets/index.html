@@ -255,6 +255,7 @@
       <button id="btn-nav-lista" class="nav-btn active">📋 Listado</button>
       <button id="btn-nav-buscar" class="nav-btn">🔍 Buscar</button>
       <button id="btn-nav-reportes" class="nav-btn">📊 Reportes</button>
+      <button id="btn-nav-trazabilidad" class="nav-btn hidden" style="background:var(--cipba-violeta-acento); color:white; border:none;">📜 Trazabilidad</button>
       <button id="btn-nav-usuarios" class="nav-btn">👥 Usuarios</button>
       <button id="btn-nav-importar" class="nav-btn">📁 Importar</button>
       <button id="btn-nav-ayuda" class="nav-btn">❓ Ayuda</button>
@@ -484,6 +485,46 @@
       </div>
     </div>
 
+    <div id="tab-trazabilidad" class="hidden">
+      <div class="card">
+        <h2>📜 Trazabilidad y Auditoría de Movimientos</h2>
+        <p class="muted" style="margin-bottom:16px;">Registro de lecturas, modificaciones, búsquedas, inicios de sesión y exportaciones de todos los usuarios.</p>
+
+        <form id="form-trazabilidad" style="margin-bottom:20px;">
+          <div class="row">
+            <div>
+              <label>Tipo de Acción</label>
+              <select id="tz-accion">
+                <option value="">Todas las acciones</option>
+                <option value="ver_nota">👁️ Lecturas de Notas</option>
+                <option value="crear_nota">➕ Creación de Notas</option>
+                <option value="editar_nota">✏️ Modificación de Notas</option>
+                <option value="vincular_nota">🔗 Vinculación de Notas</option>
+                <option value="adjuntar_archivo">📎 Archivos Adjuntos</option>
+                <option value="login">🔑 Inicios de Sesión</option>
+                <option value="exportar_reporte">📊 Generación/Exportación de Reportes</option>
+                <option value="cambiar_rol">👤 Gestión de Usuarios</option>
+              </select>
+            </div>
+            <div>
+              <label>Búsqueda por Texto / Usuario</label>
+              <input type="text" id="tz-texto" placeholder="Nombre, email o N° de nota...">
+            </div>
+          </div>
+          <div class="row">
+            <div><label>Desde</label><input type="date" id="tz-desde"></div>
+            <div><label>Hasta</label><input type="date" id="tz-hasta"></div>
+          </div>
+          <div class="row" style="margin-top:12px;">
+            <button type="submit" class="primary" style="flex:2; margin-top:0;">Filtrar Auditoría</button>
+            <button type="button" class="secondary" style="flex:1;" onclick="exportarTrazabilidadCSV()">⬇️ Exportar CSV</button>
+          </div>
+        </form>
+
+        <div id="trazabilidad-lista"></div>
+      </div>
+    </div>
+
     <div id="tab-importar" class="hidden">
       <div class="card">
         <h2>Importar Notas del Sistema Anterior</h2>
@@ -603,13 +644,18 @@ function autocompletar(email, pass) {
 }
 
 function mostrarTab(tab) {
-  ['lista','detalle','form','buscar','reportes','usuarios','importar','ayuda'].forEach(t => $('tab-'+t).classList.add('hidden'));
-  $('tab-'+tab).classList.remove('hidden');
+  ['lista','detalle','form','buscar','reportes','usuarios','trazabilidad','importar','ayuda'].forEach(t => {
+    const el = $('tab-'+t);
+    if (el) el.classList.add('hidden');
+  });
+  const currentEl = $('tab-'+tab);
+  if (currentEl) currentEl.classList.remove('hidden');
 
   const navMap = {
     lista: 'btn-nav-lista',
     buscar: 'btn-nav-buscar',
     reportes: 'btn-nav-reportes',
+    trazabilidad: 'btn-nav-trazabilidad',
     usuarios: 'btn-nav-usuarios',
     importar: 'btn-nav-importar',
     ayuda: 'btn-nav-ayuda'
@@ -626,6 +672,7 @@ function mostrarTab(tab) {
 
   if (tab === 'lista') cargarLista();
   if (tab === 'usuarios') cargarUsuarios();
+  if (tab === 'trazabilidad') cargarTrazabilidad();
 }
 
 function cambiarModoCarga(modo) {
@@ -687,6 +734,9 @@ function aplicarPermisosSegunRol() {
 
   const navUsuarios = $('btn-nav-usuarios');
   if (navUsuarios) navUsuarios.classList.toggle('hidden', !esAdmin);
+
+  const navTrazabilidad = $('btn-nav-trazabilidad');
+  if (navTrazabilidad) navTrazabilidad.classList.toggle('hidden', !esAdmin);
 }
 
 function render() {
@@ -1863,6 +1913,104 @@ function abrirModalEditarUsuario(id, nombre, email, rolActual, activoActual) {
   };
 }
 
+// ============ TRAZABILIDAD Y AUDITORÍA ============
+let trazabilidadActual = [];
+
+async function registrarTrazabilidad(accion, detalle, notaId = null, numCorrelativo = null) {
+  if (!sb || !usuarioActual) return;
+  try {
+    const payload = {
+      nota_id: notaId || null,
+      accion: accion,
+      detalle: `[${usuarioActual.nombre || usuarioActual.email}] ${detalle}`.substring(0, 500),
+      creado_en: new Date().toISOString()
+    };
+    await sb.from('historial_acciones').insert(payload);
+  } catch (e) {
+    console.warn('Trazabilidad warning:', e);
+  }
+}
+
+async function cargarTrazabilidad(e) {
+  if (e) e.preventDefault();
+  const cont = $('trazabilidad-lista');
+  cont.innerHTML = '<div class="muted">Cargando registros de trazabilidad...</div>';
+  if (!sb) { cont.innerHTML = '<div class="error">Sin conexión con la base de datos.</div>'; return; }
+
+  let q = sb.from('historial_acciones').select('*');
+
+  const accionFilter = $('tz-accion')?.value;
+  const textoFilter = $('tz-texto')?.value.trim();
+  const desdeFilter = $('tz-desde')?.value;
+  const hastaFilter = $('tz-hasta')?.value;
+
+  if (accionFilter) q = q.eq('accion', accionFilter);
+  if (textoFilter) {
+    q = q.or(`detalle.ilike.%${textoFilter}%`);
+  }
+  if (desdeFilter) q = q.gte('creado_en', desdeFilter + 'T00:00:00');
+  if (hastaFilter) q = q.lte('creado_en', hastaFilter + 'T23:59:59');
+
+  const { data, error } = await q.order('creado_en', { ascending: false }).limit(300);
+  if (error) { cont.innerHTML = `<div class="card error">${esc(error.message)}</div>`; return; }
+  if (!data || !data.length) { cont.innerHTML = '<div class="card muted">No hay registros de trazabilidad con los filtros seleccionados.</div>'; return; }
+
+  trazabilidadActual = data;
+
+  const accionIconMap = {
+    login: '🔑',
+    ver_nota: '👁️',
+    crear_nota: '➕',
+    editar_nota: '✏️',
+    vincular_nota: '🔗',
+    adjuntar_archivo: '📎',
+    eliminar_archivo: '🗑️',
+    exportar_reporte: '📊',
+    cambiar_rol: '👤'
+  };
+
+  cont.innerHTML = `
+    <p class="success" style="margin-bottom:12px;">Se muestran los últimos ${data.length} movimientos de auditoría y trazabilidad.</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Fecha y Hora</th>
+          <th>Acción</th>
+          <th>Detalle de Movimiento / Usuario</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${data.map(t => {
+          const icon = accionIconMap[t.accion] || '📜';
+          const badgeClass = t.accion === 'crear_nota' || t.accion === 'editar_nota' ? 'pendiente' : t.accion === 'login' ? 'en_tramite' : 'archivada';
+          return `<tr>
+            <td style="white-space:nowrap;"><b>${fmtTs(t.creado_en)}</b></td>
+            <td><span class="chip ${badgeClass}">${icon} ${esc((t.accion || 'accion').replaceAll('_',' '))}</span></td>
+            <td>${esc(t.detalle)}</td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+function exportarTrazabilidadCSV() {
+  if (!trazabilidadActual || !trazabilidadActual.length) return alert('Primero cargá registros de trazabilidad.');
+  const headers = ['fecha_hora', 'accion', 'detalle'];
+  const rows = trazabilidadActual.map(t => [
+    `"${fmtTs(t.creado_en)}"`,
+    `"${(t.accion ?? '').replace(/"/g, '""')}"`,
+    `"${(t.detalle ?? '').replace(/"/g, '""')}"`
+  ].join(','));
+
+  const csv = [headers.join(','), ...rows].join('\n');
+  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `trazabilidad_auditoria_cipba_${Date.now()}.csv`;
+  a.click();
+}
+
 // ============ EVENTOS ============
 $('form-login').addEventListener('submit', async e => {
   e.preventDefault();
@@ -1878,6 +2026,7 @@ $('form-login').addEventListener('submit', async e => {
       $('login-error').textContent = 'Error: ' + error.message;
     } else {
       usuarioActual = await cargarUsuario();
+      registrarTrazabilidad('login', 'Inicio de sesión en el sistema');
       render();
     }
   } catch (err) {
@@ -1895,6 +2044,8 @@ $('btn-exp-csv').addEventListener('click', exportarCSV);
 $('btn-nav-lista').addEventListener('click', () => mostrarTab('lista'));
 $('btn-nav-buscar').addEventListener('click', () => mostrarTab('buscar'));
 $('btn-nav-reportes').addEventListener('click', () => mostrarTab('reportes'));
+if ($('btn-nav-trazabilidad')) $('btn-nav-trazabilidad').addEventListener('click', () => mostrarTab('trazabilidad'));
+if ($('form-trazabilidad')) $('form-trazabilidad').addEventListener('submit', cargarTrazabilidad);
 $('btn-nav-usuarios').addEventListener('click', () => mostrarTab('usuarios'));
 $('btn-nav-importar').addEventListener('click', () => mostrarTab('importar'));
 $('btn-nav-ayuda').addEventListener('click', () => mostrarTab('ayuda'));
