@@ -77,7 +77,7 @@ async function initDb() {
 
     // Ensure default test users exist
     const defaultUsers = [
-      { email: 'admin@colegio.org', pass: 'admin123', nombre: 'Administrador', rol: 'admin' },
+      { email: 'admin@colegio.org', pass: 'INTERnet1985', nombre: 'Administrador', rol: 'admin' },
       { email: 'mesa@colegio.org', pass: 'mesa123', nombre: 'Comunicación', rol: 'comunicacion' },
       { email: 'tramite@colegio.org', pass: 'tramite123', nombre: 'Técnica', rol: 'tecnica' },
       { email: 'consulta@colegio.org', pass: 'consulta123', nombre: 'Presidencia', rol: 'presidencia' }
