@@ -224,19 +224,19 @@
     </div>
 
     <div class="test-box">
-      <h3>Accesos de Prueba</h3>
-      <p>Hacé clic en un usuario para cargar los datos automáticamente.</p>
+      <h3>Accesos de Prueba (1 Clic)</h3>
+      <p>Hacé clic en cualquier usuario para ingresar automáticamente.</p>
       <div class="test-user" onclick="autocompletar('admin@colegio.org', 'admin123')">
-        <strong>Administrador</strong><code>admin@colegio.org | admin123</code><span class="rol-badge">admin</span>
+        <strong>👑 ▶ Ingresar como Administrador</strong><code>admin@colegio.org | admin123</code><span class="rol-badge">admin</span>
       </div>
       <div class="test-user" onclick="autocompletar('mesa@colegio.org', 'mesa123')">
-        <strong>Comunicación</strong><code>mesa@colegio.org | mesa123</code><span class="rol-badge">comunicacion</span>
+        <strong>✍️ ▶ Ingresar como Comunicación</strong><code>mesa@colegio.org | mesa123</code><span class="rol-badge">comunicacion</span>
       </div>
       <div class="test-user" onclick="autocompletar('tramite@colegio.org', 'tramite123')">
-        <strong>Técnica</strong><code>tramite@colegio.org | tramite123</code><span class="rol-badge">tecnica</span>
+        <strong>✍️ ▶ Ingresar como Técnica</strong><code>tramite@colegio.org | tramite123</code><span class="rol-badge">tecnica</span>
       </div>
       <div class="test-user" onclick="autocompletar('consulta@colegio.org', 'consulta123')">
-        <strong>Presidencia</strong><code>consulta@colegio.org | consulta123</code><span class="rol-badge">presidencia</span>
+        <strong>👁️ ▶ Ingresar como Presidencia</strong><code>consulta@colegio.org | consulta123</code><span class="rol-badge">presidencia</span>
       </div>
     </div>
   </div>
@@ -640,7 +640,13 @@ const iconMime = mime => {
 function autocompletar(email, pass) {
   $('login-email').value = email;
   $('login-pass').value = pass;
-  $('login-email').focus();
+  const form = $('form-login');
+  if (form && typeof form.requestSubmit === 'function') {
+    form.requestSubmit();
+  } else if (form) {
+    const btn = $('btn-login');
+    if (btn) btn.click();
+  }
 }
 
 function mostrarTab(tab) {
